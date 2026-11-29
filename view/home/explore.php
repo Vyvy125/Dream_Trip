@@ -353,7 +353,7 @@ $popularTours = $popularTours ?? [];
         </p>
 
         <a
-          href="index.php?controller=Schedule&action=index"
+          href="index.php?controller=Schedule&action=recomment"
           class="trip-suggest__cta"
         >
           <span>Nhận gợi ý ngay</span>

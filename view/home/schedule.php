@@ -1,0 +1,404 @@
+<?php
+if (!function_exists('scheduleShortDuration')) {
+  function scheduleShortDuration(string $duration): string {
+    $lower = mb_strtolower(trim($duration), 'UTF-8');
+    if (preg_match('/(\d+)\s*ngày?\s*(\d+)\s*đêm?/u', $lower, $m)) {
+      return $m[1] . 'N' . $m[2] . 'Đ';
+    }
+    return $duration !== '' ? $duration : '3N2Đ';
+  }
+}
+
+if (!function_exists('scheduleBuildUrl')) {
+  function scheduleBuildUrl(array $overrides = []): string {
+    $query = [
+      'controller' => $_GET['controller'] ?? 'Schedule',
+      'action'     => $_GET['action'] ?? 'index',
+      'duration'   => $_GET['duration'] ?? 'all',
+      'price'      => $_GET['price'] ?? 'all',
+      'type'       => $_GET['type'] ?? '',
+    ];
+    if (isset($_GET['view']) && $_GET['view'] === 'all') {
+      $query['view'] = 'all';
+    }
+    foreach ($overrides as $k => $v) {
+      if ($v === '' || $v === null) {
+        unset($query[$k]);
+      } else {
+        $query[$k] = $v;
+      }
+    }
+    return 'index.php?' . http_build_query($query);
+  }
+}
+
+$featuredSchedules = $featuredSchedules ?? [];
+$favoriteSchedules = $favoriteSchedules ?? [];
+$curDuration       = $_GET['duration'] ?? 'all';
+$curPrice          = $_GET['price'] ?? 'all';
+$curType           = $_GET['type'] ?? '';
+$viewAll           = (($_GET['view'] ?? '') === 'all');
+
+$featuredBadges = ['Gợi ý', 'Hot', 'Mới'];
+$favoriteBadges = ['Bán chạy', 'Ưu đãi', 'Gia đình'];
+$ratings        = ['4.9 (1.2k)', '4.9 (850)', '4.8 (720)', '4.8 (640)', '4.9 (520)', '4.8 (480)'];
+?>
+
+<?php
+$curDestination = $_GET['destination'] ?? '';
+$curTimeRange   = $_GET['duration'] ?? 'all';
+$curGuests      = $_GET['guests'] ?? '1';
+$curBudget      = $_GET['price'] ?? 'all';
+?>
+
+<section class="hero-slide">
+  <div class="hero-overlay"></div>
+
+  <div class="hero-content">
+    <h1 class="hero-title">
+      Khám phá thế giới<br>
+      <span>Cùng DREAMTRIP</span>
+    </h1>
+    <p class="hero-subtitle">Những hành trình tuyệt vời đang chờ bạn!</p>
+
+    <!-- Thanh tìm kiếm tour -->
+    <form class="search-bar" action="index.php" method="GET">
+      <input type="hidden" name="controller" value="Explore">
+      <input type="hidden" name="action" value="index">
+
+      <div class="search-field custom-select" data-name="departure">
+        <label><i class="fa-solid fa-location-dot"></i> Điểm khởi hành</label>
+        <input type="hidden" name="departure" value="">
+
+        <button type="button" class="custom-select-trigger">
+          <span class="selected-text">Chọn nơi đi</span>
+          <i class="fa-solid fa-chevron-down"></i>
+        </button>
+
+        <ul class="custom-select-dropdown"></ul>
+      </div>
+
+      <div class="search-divider"></div>
+
+      <div class="search-field custom-select" data-name="destination">
+        <label><i class="fa-solid fa-location-dot"></i> Điểm đến</label>
+        <input type="hidden" name="destination" value="">
+
+        <button type="button" class="custom-select-trigger">
+          <span class="selected-text">Chọn điểm đến</span>
+          <i class="fa-solid fa-chevron-down"></i>
+        </button>
+
+        <ul class="custom-select-dropdown"></ul>
+      </div>
+
+      <div class="search-divider"></div>
+
+      <div class="search-field custom-datepicker" id="departDatePicker">
+  <label><i class="fa-regular fa-calendar"></i> Ngày khởi hành</label>
+  <input type="hidden" name="depart_date" id="departDateValue" value="">
+
+  <button type="button" class="datepicker-trigger">
+    <span class="datepicker-display">Chọn ngày</span>
+    <i class="fa-solid fa-chevron-down"></i>
+  </button>
+
+  <div class="datepicker-popup">
+    <div class="datepicker-header">
+      <button type="button" class="dp-nav dp-prev" aria-label="Tháng trước">
+        <i class="fa-solid fa-chevron-left"></i>
+      </button>
+      <div class="dp-month-pill">
+        <span class="dp-month-label"></span>
+      </div>
+      <button type="button" class="dp-nav dp-next" aria-label="Tháng sau">
+        <i class="fa-solid fa-chevron-right"></i>
+      </button>
+    </div>
+
+    <div class="dp-weekdays">
+      <span>Th 2</span>
+      <span>Th 3</span>
+      <span>Th 4</span>
+      <span>Th 5</span>
+      <span>Th 6</span>
+      <span>Th 7</span>
+      <span class="is-sunday">CN</span>
+    </div>
+
+    <div class="dp-days"></div>
+  </div>
+</div>
+
+      <div class="search-divider"></div>
+
+      <div class="search-field custom-select" data-name="guests">
+        <label><i class="fa-solid fa-user-group"></i> Số lượng khách</label>
+        <input type="hidden" name="guests" value="1">
+
+        <button type="button" class="custom-select-trigger">
+          <span class="selected-text">1 người</span>
+          <i class="fa-solid fa-chevron-down"></i>
+        </button>
+
+        <ul class="custom-select-dropdown"></ul>
+      </div>
+
+      <button type="submit" class="btn-search-tour">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <span>Tìm kiếm tour</span>
+      </button>
+    </form>
+  </div>
+</section>
+
+<div class="schedule-page">
+  <div class="schedule-page__inner">
+    <!-- CỘT TRÁI -->
+    <div class="schedule-main">
+      <!-- 1. CÁC LỊCH TRÌNH NỔI BẬT -->
+      <section class="schedule-block">
+        <div class="schedule-block__header">
+          <h2 class="schedule-block__title">
+            <i class="fa-solid fa-compass"></i>
+            <span><?= $viewAll ? 'Tất cả lịch trình' : 'Các lịch trình nổi bật' ?></span>
+          </h2>
+          <a
+            href="<?= htmlspecialchars(scheduleBuildUrl(['view' => $viewAll ? '' : 'all'])) ?>"
+            class="schedule-block__more"
+          >
+            <span><?= $viewAll ? 'Thu gọn' : 'Xem tất cả' ?></span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </a>
+        </div>
+
+        <div class="schedule-grid">
+          <?php foreach ($featuredSchedules as $i => $tour): ?>
+            <?php
+              $imgName = trim($tour['image'] ?? '');
+              $imgSrc = $imgName !== ''
+                ? 'public/images/tours/' . rawurlencode($imgName)
+                : 'public/images/tours/halong.jpg';
+              $badge = $featuredBadges[$i % count($featuredBadges)];
+              $rating = $ratings[$i % count($ratings)];
+              $desc = trim($tour['description'] ?? '');
+              if ($desc === '') {
+                $desc = 'Hành trình tham quan và trải nghiệm hấp dẫn cùng DREAMTRIP.';
+              }
+            ?>
+            <article class="schedule-card">
+              <div class="schedule-card__media">
+                <span class="schedule-card__badge"><?= htmlspecialchars($badge) ?></span>
+                <button
+                  type="button"
+                  class="schedule-card__fav"
+                  aria-label="Lưu lịch trình"
+                  onclick="this.classList.toggle('is-liked')"
+                >
+                  <i class="fa-regular fa-heart"></i>
+                </button>
+                <img
+                  src="<?= htmlspecialchars($imgSrc) ?>"
+                  alt="<?= htmlspecialchars($tour['title'] ?? '') ?>"
+                  loading="lazy"
+                >
+              </div>
+
+              <div class="schedule-card__body">
+                <h3 class="schedule-card__title">
+                  <?= htmlspecialchars($tour['title'] ?? '') ?>
+                </h3>
+
+                <div class="schedule-card__meta">
+                  <span><i class="fa-regular fa-calendar"></i> <?= htmlspecialchars(scheduleShortDuration($tour['duration'] ?? '')) ?></span>
+                  <span><i class="fa-solid fa-location-dot"></i> <?= htmlspecialchars($tour['departure_location'] ?? 'Việt Nam') ?></span>
+                  <span class="schedule-card__rating"><i class="fa-solid fa-star"></i> <?= htmlspecialchars($rating) ?></span>
+                </div>
+
+                <p class="schedule-card__desc">
+                  <?= htmlspecialchars($desc) ?>
+                </p>
+
+                <div class="schedule-card__footer">
+                  <div class="schedule-card__price-wrap">
+                    <span class="schedule-card__price-label">Từ</span>
+                    <span class="schedule-card__price">
+                      <?= number_format((float) ($tour['price'] ?? 0), 0, ',', '.') . 'đ' ?>
+                    </span>
+                  </div>
+
+                  <a
+                    href="index.php?controller=Tour&action=detail&id=<?= (int) ($tour['id'] ?? 0) ?>"
+                    class="schedule-card__btn"
+                  >
+                    <span>Xem lịch trình</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                  </a>
+                </div>
+              </div>
+            </article>
+          <?php endforeach; ?>
+        </div>
+      </section>
+
+      <!-- 2. LỊCH TRÌNH ĐƯỢC YÊU THÍCH -->
+      <?php if (!empty($favoriteSchedules)): ?>
+        <section class="schedule-block">
+          <div class="schedule-block__header">
+            <h2 class="schedule-block__title">
+              <i class="fa-solid fa-crown"></i>
+              <span>Lịch trình được yêu thích</span>
+            </h2>
+          </div>
+
+          <div class="schedule-grid">
+            <?php foreach ($favoriteSchedules as $i => $tour): ?>
+              <?php
+                $imgName = trim($tour['image'] ?? '');
+                $imgSrc = $imgName !== ''
+                  ? 'public/images/tours/' . rawurlencode($imgName)
+                  : 'public/images/tours/halong.jpg';
+                $badge = $favoriteBadges[$i % count($favoriteBadges)];
+                $rating = $ratings[($i + 3) % count($ratings)];
+                $desc = trim($tour['description'] ?? '');
+                if ($desc === '') {
+                  $desc = 'Lịch trình tối ưu trải nghiệm, phù hợp nghỉ dưỡng và khám phá.';
+                }
+              ?>
+              <article class="schedule-card">
+                <div class="schedule-card__media">
+                  <span class="schedule-card__badge"><?= htmlspecialchars($badge) ?></span>
+                  <button
+                    type="button"
+                    class="schedule-card__fav"
+                    aria-label="Lưu lịch trình"
+                    onclick="this.classList.toggle('is-liked')"
+                  >
+                    <i class="fa-regular fa-heart"></i>
+                  </button>
+                  <img
+                    src="<?= htmlspecialchars($imgSrc) ?>"
+                    alt="<?= htmlspecialchars($tour['title'] ?? '') ?>"
+                    loading="lazy"
+                  >
+                </div>
+
+                <div class="schedule-card__body">
+                  <h3 class="schedule-card__title">
+                    <?= htmlspecialchars($tour['title'] ?? '') ?>
+                  </h3>
+
+                  <div class="schedule-card__meta">
+                    <span><i class="fa-regular fa-calendar"></i> <?= htmlspecialchars(scheduleShortDuration($tour['duration'] ?? '')) ?></span>
+                    <span><i class="fa-solid fa-location-dot"></i> <?= htmlspecialchars($tour['departure_location'] ?? 'Việt Nam') ?></span>
+                    <span class="schedule-card__rating"><i class="fa-solid fa-star"></i> <?= htmlspecialchars($rating) ?></span>
+                  </div>
+
+                  <p class="schedule-card__desc">
+                    <?= htmlspecialchars($desc) ?>
+                  </p>
+
+                  <div class="schedule-card__footer">
+                    <div class="schedule-card__price-wrap">
+                      <span class="schedule-card__price-label">Từ</span>
+                      <span class="schedule-card__price">
+                        <?= number_format((float) ($tour['price'] ?? 0), 0, ',', '.') . 'đ' ?>
+                      </span>
+                    </div>
+
+                    <a
+                      href="index.php?controller=Tour&action=detail&id=<?= (int) ($tour['id'] ?? 0) ?>"
+                      class="schedule-card__btn"
+                    >
+                      <span>Xem lịch trình</span>
+                      <i class="fa-solid fa-arrow-right"></i>
+                    </a>
+                  </div>
+                </div>
+              </article>
+            <?php endforeach; ?>
+          </div>
+        </section>
+      <?php endif; ?>
+    </div>
+
+    <!-- CỘT PHẢI: BỘ LỌC NHANH -->
+    <aside class="schedule-sidebar">
+      <div class="quick-filter-card">
+        <h3 class="quick-filter__title">
+          <i class="fa-solid fa-filter"></i>
+          <span>Bộ lọc nhanh</span>
+        </h3>
+
+        <div class="quick-filter__group">
+          <div class="quick-filter__label">Thời gian</div>
+          <div class="quick-filter__chips">
+            <?php
+              $durations = [
+                'all' => 'Tất cả',
+                '1-3' => '1-3 ngày',
+                '4-7' => '4-7 ngày',
+                '>7'  => '> 7 ngày',
+              ];
+              foreach ($durations as $k => $lbl):
+            ?>
+              <a
+                href="<?= htmlspecialchars(scheduleBuildUrl(['duration' => $k])) ?>"
+                class="filter-chip <?= $curDuration === $k ? 'is-active' : '' ?>"
+              >
+                <?= htmlspecialchars($lbl) ?>
+              </a>
+            <?php endforeach; ?>
+          </div>
+        </div>
+
+        <div class="quick-filter__group">
+          <div class="quick-filter__label">Mức giá</div>
+          <div class="quick-filter__chips">
+            <?php
+              $prices = [
+                'all'      => 'Tất cả',
+                'under-5m' => 'Dưới 5tr',
+                '5m-10m'   => '5tr - 10tr',
+                'over-10m' => 'Trên 10tr',
+              ];
+              foreach ($prices as $k => $lbl):
+            ?>
+              <a
+                href="<?= htmlspecialchars(scheduleBuildUrl(['price' => $k])) ?>"
+                class="filter-chip <?= $curPrice === $k ? 'is-active' : '' ?>"
+              >
+                <?= htmlspecialchars($lbl) ?>
+              </a>
+            <?php endforeach; ?>
+          </div>
+        </div>
+
+        <div class="quick-filter__group">
+          <div class="quick-filter__label">Loại tour</div>
+          <div class="quick-filter__types">
+            <?php
+              $types = [
+                ['key' => 'domestic',      'label' => 'Trong nước',    'img' => 'public/images/tours/halong.jpg'],
+                ['key' => 'international', 'label' => 'Nước ngoài',    'img' => 'public/images/tours/danang.jpg'],
+                ['key' => 'family',        'label' => 'Tour gia đình', 'img' => 'public/images/tours/phuquoc.jpg'],
+                ['key' => 'resort',        'label' => 'Tour nghỉ dưỡng','img' => 'public/images/tours/nhatrang.jpg'],
+              ];
+              foreach ($types as $t):
+                $activeType = ($curType === $t['key']);
+                $nextType = $activeType ? '' : $t['key'];
+            ?>
+              <a
+                href="<?= htmlspecialchars(scheduleBuildUrl(['type' => $nextType])) ?>"
+                class="filter-type-card <?= $activeType ? 'is-active' : '' ?>"
+              >
+                <img src="<?= htmlspecialchars($t['img']) ?>" alt="<?= htmlspecialchars($t['label']) ?>" loading="lazy">
+                <span><?= htmlspecialchars($t['label']) ?></span>
+              </a>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>

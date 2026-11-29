@@ -1,0 +1,830 @@
+.hero-slide {
+  position: relative;
+  width: 100%;
+  min-height: 65vh;
+  padding-top: 78px;
+  padding-bottom: 86px;
+  background: url(../images/slide/slide.jpg) center / cover no-repeat;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+/* Lớp phủ nhẹ giúp chữ & thanh tìm kiếm dễ đọc hơn trên nền ảnh */
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom,
+      rgba(255, 255, 255, 0.25) 0%,
+      rgba(0, 0, 0, 0.22) 100%);
+  pointer-events: none;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 56px 24px 20px;
+}
+
+.custom-select.open .custom-select-dropdown,
+.custom-datepicker.open .datepicker-popup {
+  z-index: 1200;
+}
+
+.hero-title {
+  font-size: clamp(32px, 4.5vw, 54px);
+  line-height: 1.18;
+  font-weight: 800;
+  color: #111827;
+  text-shadow: 0 2px 14px rgba(255, 255, 255, 0.65);
+  margin-bottom: 12px;
+}
+
+.hero-title span {
+  color: #0b5ed7;
+}
+
+.hero-subtitle {
+  font-size: 16px;
+  font-weight: 500;
+  color: #1f2937;
+  text-shadow: 0 1px 8px rgba(255, 255, 255, 0.7);
+  margin-bottom: 32px;
+}
+
+/* Thanh tìm kiếm tour */
+.search-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #ffffff;
+  padding: 14px 18px;
+  border-radius: 999px;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16);
+}
+
+.search-field {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.search-field label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0b5ed7;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.search-field select,
+.search-field input[type="date"] {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: #374151;
+  outline: none;
+  cursor: pointer;
+}
+
+.search-divider {
+  width: 1px;
+  height: 36px;
+  background-color: #e5e7eb;
+  flex-shrink: 0;
+}
+
+.btn-search-tour {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 24px;
+  border: none;
+  border-radius: 999px;
+  background-color: #0b5ed7;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.btn-search-tour:hover {
+  background-color: #094bb0;
+}
+
+.btn-search-tour:active {
+  transform: scale(0.98);
+}
+
+/* Responsive màn hình nhỏ */
+@media (max-width: 900px) {
+  .search-bar {
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: 20px;
+    padding: 16px;
+  }
+
+  .search-divider {
+    width: 100%;
+    height: 1px;
+  }
+
+  .btn-search-tour {
+    width: 100%;
+  }
+}
+
+.custom-select {
+  position: relative;
+}
+
+.custom-select-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: #374151;
+  cursor: pointer;
+  text-align: left;
+}
+
+.custom-select-trigger i {
+  font-size: 12px;
+  color: #6b7280;
+  transition: transform 0.2s ease;
+}
+
+.custom-select.open .custom-select-trigger i {
+  transform: rotate(180deg);
+}
+
+/* Hộp danh sách xổ xuống */
+.custom-select-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 16px);
+  left: -12px;
+  min-width: 280px;
+  max-height: none;
+  overflow-y: visible;
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+  background: #ffffff;
+  border-radius: 22px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+  border: 1px solid #f1f5f9;
+  z-index: 999;
+}
+
+/* Animation trượt từ trên xuống */
+@keyframes dropdownSlideDown {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px) scaleY(0.96);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+.custom-select.open .custom-select-dropdown {
+  display: block;
+  transform-origin: top center;
+  animation: dropdownSlideDown 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Từng dòng option giống ảnh mẫu */
+.custom-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 22px;
+  margin: 0 10px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #1f2937;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.custom-option:last-child {
+  border-bottom: none;
+}
+
+/* Icon vòng tròn chấm tâm giống ảnh */
+.custom-option .pin-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.8px solid #9ca3af;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease;
+}
+
+.custom-option .pin-icon::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #9ca3af;
+  transition: background-color 0.15s ease;
+}
+
+.custom-option:hover,
+.custom-option.selected {
+  background-color: #f8fafc;
+  color: #0b5ed7;
+  border-radius: 12px;
+}
+
+.custom-option:hover .pin-icon,
+.custom-option.selected .pin-icon {
+  border-color: #0b5ed7;
+}
+
+.custom-option:hover .pin-icon::after,
+.custom-option.selected .pin-icon::after {
+  background-color: #0b5ed7;
+}
+
+/* Thanh cuộn mảnh gọn */
+.custom-select-dropdown::-webkit-scrollbar {
+  width: 5px;
+}
+
+.custom-select-dropdown::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 999px;
+}
+
+.custom-select-dropdown::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-datepicker {
+  position: relative;
+}
+
+.datepicker-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: #374151;
+  cursor: pointer;
+  text-align: left;
+}
+
+.datepicker-trigger i {
+  font-size: 12px;
+  color: #6b7280;
+  transition: transform 0.2s ease;
+}
+
+.custom-datepicker.open .datepicker-trigger i {
+  transform: rotate(180deg);
+}
+
+/* Hộp lịch xổ xuống */
+.datepicker-popup {
+  max-height: none;
+  overflow-y: visible;
+  display: none;
+  position: absolute;
+  top: calc(100% + 16px);
+  left: -12px;
+  width: 340px;
+  padding: 18px 18px 22px;
+  background: #ffffff;
+  border-radius: 26px;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.16);
+  border: 1px solid #f1f5f9;
+  z-index: 1000;
+}
+
+.custom-datepicker.open .datepicker-popup {
+  display: block;
+  transform-origin: top center;
+  animation: dropdownSlideDown 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Header tháng/năm + nút điều hướng */
+.datepicker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.dp-nav {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: #f3f4f6;
+  color: #374151;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dp-nav:hover:not(:disabled) {
+  background: #e5e7eb;
+  color: #111827;
+}
+
+.dp-nav:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.dp-month-pill {
+  flex: 1;
+  text-align: center;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+/* Thứ trong tuần */
+.dp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  padding-bottom: 12px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #4b5563;
+}
+
+.dp-weekdays .is-sunday {
+  color: #ef4444;
+}
+
+/* Lưới ngày */
+.dp-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 6px;
+  column-gap: 4px;
+  text-align: center;
+}
+
+.dp-day {
+  position: relative;
+  height: 40px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #1f2937;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dp-day:hover:not(:disabled):not(.selected) {
+  background: #f1f5f9;
+}
+
+/* Chủ nhật */
+.dp-day.sunday:not(.disabled):not(.selected) {
+  color: #ef4444;
+}
+
+/* Ngày đã qua (disabled) */
+.dp-day.disabled {
+  color: #cbd5e1;
+  cursor: not-allowed;
+}
+
+/* Chấm xanh nhỏ dưới ngày hôm nay */
+.dp-day.today::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: #0d8df2;
+}
+
+/* Ngày đang được chọn */
+.dp-day.selected {
+  background-color: #0d8df2;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+.dp-day.selected.today::after {
+  background-color: #ffffff;
+}
+
+.schedule-page {
+  width: 100%;
+  padding: 24px 0 48px;
+  background-color: #eff0f1;
+  font-family: "Be Vietnam Pro", sans-serif;
+}
+
+.schedule-page__inner {
+  width: calc(100% - 48px);
+  max-width: 1192px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 295px;
+  gap: 22px;
+  align-items: start;
+}
+
+.schedule-main {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.schedule-block__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.schedule-block__title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(20px, 2vw, 25px);
+  font-weight: 800;
+  color: #0f3587;
+}
+
+.schedule-block__title i {
+  color: #0b5ed7;
+  font-size: 20px;
+}
+
+.schedule-block__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f3587;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.schedule-block__more:hover {
+  color: #0b5ed7;
+}
+
+.schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.schedule-card {
+  background: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.schedule-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 28px rgba(15, 53, 135, 0.14);
+}
+
+.schedule-card__media {
+  position: relative;
+  height: 145px;
+  overflow: hidden;
+  background: #dbeafe;
+}
+
+.schedule-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.schedule-card__badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #0b5ed7;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.schedule-card__fav {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f3587;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+.schedule-card__fav:hover {
+  transform: scale(1.06);
+}
+
+.schedule-card__fav.is-liked {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.schedule-card__fav.is-liked i::before {
+  content: "\f004";
+  font-weight: 900;
+}
+
+.schedule-card__body {
+  padding: 13px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.schedule-card__title {
+  margin: 0 0 8px;
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #0f3587;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 39px;
+}
+
+.schedule-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 8px;
+}
+
+.schedule-card__meta i {
+  color: #0b5ed7;
+}
+
+.schedule-card__rating i {
+  color: #f59e0b;
+}
+
+.schedule-card__desc {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #475569;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 1;
+}
+
+.schedule-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.schedule-card__price-wrap {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.schedule-card__price-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.schedule-card__price {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f3587;
+}
+
+.schedule-card__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #0b5ed7;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.schedule-card__btn:hover {
+  background: #0f3587;
+  transform: translateX(2px);
+}
+
+.quick-filter-card {
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 18px 16px;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+}
+
+.quick-filter__title {
+  margin: 0 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f3587;
+}
+
+.quick-filter__title i {
+  color: #0b5ed7;
+}
+
+.quick-filter__group {
+  margin-bottom: 16px;
+}
+
+.quick-filter__group:last-child {
+  margin-bottom: 0;
+}
+
+.quick-filter__label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 8px;
+}
+
+.quick-filter__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.filter-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #0f3587;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.filter-chip:hover {
+  background: #dbeafe;
+}
+
+.filter-chip.is-active {
+  background: #0b5ed7;
+  color: #ffffff;
+}
+
+.quick-filter__types {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.filter-type-card {
+  position: relative;
+  height: 58px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  text-decoration: none;
+  border: 2px solid transparent;
+}
+
+.filter-type-card img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.filter-type-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.12) 0%, rgba(15, 23, 42, 0.68) 100%);
+}
+
+.filter-type-card span {
+  position: relative;
+  z-index: 2;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.filter-type-card.is-active {
+  border-color: #0b5ed7;
+}
+
+@media (max-width: 1024px) {
+  .schedule-page__inner {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .schedule-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .schedule-page__inner {
+    width: calc(100% - 32px);
+  }
+}

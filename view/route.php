@@ -10,6 +10,12 @@
         case "Explore":
             $controller = new Explore();
             break;
+        case "Schedule":
+            $controller = new Schedule();
+            break;
+        case "Tour":
+            $controller = new Tour();
+            break;
     }
     $controller->{$action}();
 ?>

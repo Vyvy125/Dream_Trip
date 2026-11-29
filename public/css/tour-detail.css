@@ -1,0 +1,259 @@
+.tour-detail-page {
+  width: 100%;
+  padding: 24px 0 56px;
+  background-color: #eff0f1;
+  font-family: "Be Vietnam Pro", sans-serif;
+}
+
+.tour-detail-page__inner {
+  width: calc(100% - 48px);
+  max-width: 1192px;
+  margin: 0 auto;
+}
+
+.tour-detail-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.tour-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0f3587;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+  transition: transform 0.18s ease, background-color 0.18s ease;
+}
+
+.tour-back-btn:hover {
+  background: #e0f2fe;
+  transform: translateX(-2px);
+}
+
+.tour-code-badge {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #0f3587;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tour-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.75fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.tour-detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.tour-gallery-card {
+  background: #ffffff;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+.tour-gallery-card__img {
+  width: 100%;
+  height: 360px;
+  object-fit: cover;
+  display: block;
+}
+
+.tour-info-card {
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+.tour-info-card__title {
+  margin: 0 0 18px;
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 800;
+  color: #0f3587;
+  line-height: 1.25;
+}
+
+.tour-specs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.tour-spec-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.tour-spec-item i {
+  font-size: 17px;
+  color: #0b5ed7;
+  width: 20px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.tour-spec-item__label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.tour-spec-item__value {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f3587;
+}
+
+.tour-desc-block__heading {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #0f3587;
+}
+
+.tour-desc-block__text {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #334155;
+}
+
+.tour-booking-card {
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 22px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+  position: sticky;
+  top: 20px;
+}
+
+.tour-booking-card__label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.tour-booking-card__price {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0b5ed7;
+  line-height: 1.2;
+  margin-bottom: 8px;
+}
+
+.tour-booking-card__note {
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.tour-booking-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0;
+  margin-bottom: 18px;
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 12.5px;
+  color: #334155;
+}
+
+.tour-booking-meta > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.tour-booking-meta i {
+  color: #0b5ed7;
+  margin-top: 3px;
+}
+
+.tour-booking-btn {
+  width: 100%;
+  height: 42px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.18s ease, background-color 0.18s ease;
+}
+
+.tour-booking-btn + .tour-booking-btn {
+  margin-top: 10px;
+}
+
+.tour-booking-btn--primary {
+  background: linear-gradient(135deg, #0b5ed7, #0f3587);
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(15, 53, 135, 0.22);
+}
+
+.tour-booking-btn--primary:hover {
+  transform: translateY(-1px);
+}
+
+.tour-booking-btn--secondary {
+  background: #f1f5f9;
+  color: #0f3587;
+}
+
+.tour-booking-btn--secondary:hover {
+  background: #e2e8f0;
+}
+
+@media (max-width: 960px) {
+  .tour-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tour-booking-card {
+    position: static;
+  }
+}
+
+@media (max-width: 600px) {
+  .tour-detail-page__inner {
+    width: calc(100% - 32px);
+  }
+
+  .tour-gallery-card__img {
+    height: 230px;
+  }
+
+  .tour-specs-grid {
+    grid-template-columns: 1fr;
+  }
+}
