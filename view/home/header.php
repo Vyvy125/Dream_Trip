@@ -22,6 +22,7 @@ $navItems = [
   ['ctrl' => 'Schedule', 'act' => 'index', 'label' => 'Lịch trình', 'icon' => 'fa-regular fa-calendar'],
   ['ctrl' => 'News',     'act' => 'index', 'label' => 'Tin tức',    'icon' => 'fa-regular fa-newspaper'],
   ['ctrl' => 'Review',   'act' => 'index', 'label' => 'Đánh giá',   'icon' => 'fa-regular fa-star'],
+  ['ctrl' => 'Contact',   'act' => 'index', 'label' => 'Liên hệ',   'icon' => 'fa-regular fa-star'],
 ];
 ?>
 

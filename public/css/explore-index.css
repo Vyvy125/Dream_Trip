@@ -1056,3 +1056,306 @@
     transform: rotate(-1.5deg);
   }
 }
+
+/* Lưới 4 cái cho Điểm đến dành cho bạn */
+.suggested-grid--four {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 16px;
+}
+
+/* Slide thừa hưởng từ trang chủ trên trang Xem tất cả */
+.explore-all-hero {
+  position: relative;
+  width: 100%;
+  min-height: 360px;
+  background-image: url('../images/slide/slide.jpg');
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.explore-all-hero__track,
+.explore-all-hero__slide,
+.explore-all-hero__overlay,
+.explore-all-hero__nav {
+  display: none !important;
+}
+
+.explore-all-hero__track,
+.explore-all-hero__slide {
+  position: absolute;
+  inset: 0;
+}
+
+.explore-all-hero__inner {
+  position: relative;
+  z-index: 2;
+  width: calc(100% - 48px);
+  max-width: 1192px;
+  margin: 0 auto;
+}
+
+.explore-all-hero__slide {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+
+.explore-all-hero__slide.is-active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.explore-all-hero__slide img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.explore-all-hero__overlay {
+  position: relative;
+  z-index: 2;
+  min-height: 340px;
+  display: flex;
+  align-items: center;
+  background: linear-gradient(
+    90deg,
+    rgba(10, 34, 92, 0.62) 0%,
+    rgba(10, 34, 92, 0.28) 65%,
+    rgba(10, 34, 92, 0.12) 100%
+  );
+}
+
+.explore-all-hero__inner {
+  position: relative;
+  z-index: 2;
+  width: calc(100% - 48px);
+  max-width: 1192px;
+  margin: 0 auto;
+}
+
+.explore-all-hero__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f3587;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  margin-bottom: 12px;
+}
+
+.explore-all-hero__title {
+  margin: 0 0 8px;
+  font-size: clamp(28px, 3.6vw, 40px);
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+}
+
+.explore-all-hero__subtitle {
+  margin: 0;
+  font-size: 15px;
+  color: #ffffff;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+}
+
+.explore-all-hero__nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #0f3587;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.explore-all-hero__nav--prev { left: 16px; }
+.explore-all-hero__nav--next { right: 16px; }
+
+/* Danh sách tất cả tour */
+.explore-all-tours {
+  padding: 28px 0 48px;
+}
+
+.explore-all-tours__inner {
+  width: calc(100% - 48px);
+  max-width: 1192px;
+  margin: 0 auto;
+}
+
+.explore-all-tours__title {
+  margin: 0 0 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #163b8c;
+}
+
+.explore-all-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.explore-tour-card {
+  background: #ffffff;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+}
+
+.explore-tour-card__thumb {
+  position: relative;
+  display: block;
+  height: 190px;
+  overflow: hidden;
+}
+
+.explore-tour-card__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.explore-tour-card__badge {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.75);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.explore-tour-card__body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.explore-tour-card__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.explore-tour-card__title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.explore-tour-card__title a {
+  color: #163b8c;
+  text-decoration: none;
+}
+
+.explore-tour-card__desc {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #475569;
+  flex: 1;
+}
+
+.explore-tour-card__footer {
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.explore-tour-card__price small {
+  display: block;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.explore-tour-card__price strong {
+  font-size: 16px;
+  font-weight: 800;
+  color: #d97706;
+}
+
+.explore-tour-card__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #eaf1fc;
+  color: #1d5fd6;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.explore-all-empty {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 28px;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+@media (max-width: 992px) {
+  .suggested-grid--four {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .explore-all-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .suggested-grid--four,
+  .explore-all-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .explore-all-hero__inner,
+  .explore-all-tours__inner {
+    width: calc(100% - 32px);
+  }
+}
+
+@media (max-width: 768px) {
+  .explore-all-hero {
+    background-attachment: scroll;
+  }
+}

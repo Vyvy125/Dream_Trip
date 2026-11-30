@@ -16,6 +16,15 @@
         case "Tour":
             $controller = new Tour();
             break;
+        case "News":
+            $controller = new News();
+            break;
+        case "Review":
+            $controller = new Review();
+            break;
+        case "Contact":
+            $controller = new Contact();
+            break;
     }
     $controller->{$action}();
 ?>

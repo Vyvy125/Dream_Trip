@@ -4,6 +4,97 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 ?>
 
+<?php if (!empty($viewAll)): ?>
+  <!-- SLIDE THỪA HƯỞNG TỪ TRANG CHỦ -->
+  <section
+  class="explore-all-hero"
+  id="exploreAllHero"
+  style="background-image: url('public/images/slide/slide.jpg'); background-size: cover; background-position: center center; background-repeat: no-repeat;"
+>
+  <div class="explore-all-hero__inner">
+    <a href="index.php?controller=Explore&action=index" class="explore-all-hero__back">
+      <i class="fa-solid fa-arrow-left"></i>
+      <span>Quay lại Khám phá</span>
+    </a>
+    <h1 class="explore-all-hero__title">Tất cả tour du lịch</h1>
+    <p class="explore-all-hero__subtitle">
+      Khám phá đầy đủ thông tin các tour nổi bật cùng DREAMTRIP!
+    </p>
+  </div>
+</section>
+
+  <!-- TẤT CẢ CÁC TOUR (HIỆN ĐẦY ĐỦ THÔNG TIN) -->
+  <section class="explore-all-tours">
+    <div class="explore-all-tours__inner">
+      <div class="explore-all-tours__head">
+        <h2 class="explore-all-tours__title">
+          <i class="fa-solid fa-suitcase-rolling"></i>
+          <span>Danh sách tất cả tour (<?= count($allToursList ?? []) ?>)</span>
+        </h2>
+      </div>
+
+      <?php if (empty($allToursList)): ?>
+        <div class="explore-all-empty">Hiện chưa có tour nào để hiển thị.</div>
+      <?php else: ?>
+        <div class="explore-all-grid">
+          <?php foreach ($allToursList as $tour): ?>
+            <?php
+              $tId       = (int) ($tour['id'] ?? 0);
+              $tTitle    = (string) ($tour['title'] ?? $tour['name'] ?? 'Tour du lịch DreamTrip');
+              $tDest     = (string) ($tour['destination'] ?? $tour['location'] ?? 'Việt Nam');
+              $tDepart   = (string) ($tour['departure'] ?? 'TP. Hồ Chí Minh');
+              $tDuration = (string) ($tour['duration'] ?? '3 ngày 2 đêm');
+              $tDesc     = (string) ($tour['description'] ?? $tour['short_desc'] ?? 'Hành trình trọn gói hấp dẫn, dịch vụ chu đáo cùng DREAMTRIP.');
+              $tPrice    = (string) ($tour['price_formatted'] ?? (is_numeric($tour['price'] ?? null)
+                ? number_format((float) $tour['price'], 0, ',', '.') . 'đ'
+                : ($tour['price'] ?? 'Liên hệ')));
+              $tImg      = (string) ($tour['image_url'] ?? (!empty($tour['image'])
+                ? (preg_match('#^(https?://|public/)#i', (string) $tour['image'])
+                  ? (string) $tour['image']
+                  : 'public/images/tours/' . rawurlencode(trim((string) $tour['image'])))
+                : 'public/images/tours/halong.jpg'));
+              $detailUrl = 'index.php?controller=Tour&action=detail&id=' . $tId;
+            ?>
+            <article class="explore-tour-card">
+              <a href="<?= htmlspecialchars($detailUrl) ?>" class="explore-tour-card__thumb">
+                <img src="<?= htmlspecialchars($tImg) ?>" alt="<?= htmlspecialchars($tTitle) ?>" loading="lazy">
+                <span class="explore-tour-card__badge">
+                  <i class="fa-solid fa-location-dot"></i>
+                  <?= htmlspecialchars($tDest) ?>
+                </span>
+              </a>
+
+              <div class="explore-tour-card__body">
+                <div class="explore-tour-card__meta">
+                  <span><i class="fa-regular fa-clock"></i> <?= htmlspecialchars($tDuration) ?></span>
+                  <span><i class="fa-solid fa-plane-departure"></i> <?= htmlspecialchars($tDepart) ?></span>
+                </div>
+
+                <h3 class="explore-tour-card__title">
+                  <a href="<?= htmlspecialchars($detailUrl) ?>"><?= htmlspecialchars($tTitle) ?></a>
+                </h3>
+
+                <p class="explore-tour-card__desc"><?= htmlspecialchars($tDesc) ?></p>
+
+                <div class="explore-tour-card__footer">
+                  <div class="explore-tour-card__price">
+                    <small>Giá tour</small>
+                    <strong><?= htmlspecialchars($tPrice) ?></strong>
+                  </div>
+                  <a href="<?= htmlspecialchars($detailUrl) ?>" class="explore-tour-card__btn">
+                    <span>Xem chi tiết</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                  </a>
+                </div>
+              </div>
+            </article>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+    </div>
+  </section>
+<?php else: ?>
+
 <section class="explore-hero">
   <div class="explore-hero__inner">
     <div class="explore-hero__content">
@@ -134,7 +225,7 @@ function extractDestinationLabel(string $title): string {
   return $shortLabel !== '' ? $shortLabel : $title;
 }
 
-$suggestedTours = $suggestedTours ?? [];
+$suggestedTours = array_slice($suggestedTours ?? [], 0, 4);
 ?>
 
 <section class="suggested-destinations-section">
@@ -154,7 +245,7 @@ $suggestedTours = $suggestedTours ?? [];
       </a>
     </div>
 
-    <div class="suggested-grid">
+    <div class="suggested-grid suggested-grid--four" id="suggestedFourGrid">
       <?php foreach ($suggestedTours as $tour): ?>
         <?php
           $imgName = trim($tour['image'] ?? '');
@@ -224,7 +315,7 @@ $travelStyles = [
     'color' => '#1e3a8a',
   ],
 ];
-$activeStyle =$_GET['style'] ?? '';
+$activeStyle = $_GET['style'] ?? '';
 ?>
 
 <section class="interest-explore-section">
@@ -236,8 +327,8 @@ $activeStyle =$_GET['style'] ?? '';
       </h2>
 
       <div class="interest-list">
-        <?php foreach ($travelStyles as$item): ?>
-          <?php $isActive = ($activeStyle ===$item['key']); ?>
+        <?php foreach ($travelStyles as $item): ?>
+          <?php $isActive = ($activeStyle === $item['key']); ?>
           <a
             href="index.php?controller=Explore&action=index&style=<?= urlencode($item['key']) ?>"
             class="interest-item <?= $isActive ? 'is-active' : '' ?>"
@@ -262,7 +353,7 @@ function formatShortDuration(string $duration): string {
   return $duration;
 }
 
-$popularTours = $popularTours ?? [];
+$popularTours = array_slice($popularTours ?? [], 0, 4);
 ?>
 
 <section class="popular-tours-section">
@@ -433,3 +524,5 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 });
 </script>
+
+<?php endif; ?>
