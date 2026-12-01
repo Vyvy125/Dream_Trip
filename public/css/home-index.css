@@ -706,18 +706,60 @@
 }
 
 .promo-banner-box {
-  position: relative;
-  width: 100%;
-  border-radius: 20px;
-  overflow: hidden;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+  position: relative !important;
+  border-radius: 20px !important;
+  overflow: hidden !important;
 }
 
 .promo-banner-img {
-  display: block;
-  width: 100%;
-  height: auto;
-  object-fit: cover;
+  width: 100% !important;
+  height: auto !important;
+  display: block !important;
+}
+
+.promo-banner-box .dt-kids-banner-btn,
+a.dt-kids-banner-btn {
+  position: absolute !important;
+  right: 26px !important;
+  bottom: 22px !important;
+  left: auto !important;
+  top: auto !important;
+  z-index: 10 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 10px 20px !important;
+  border-radius: 999px !important;
+  background: #facc15 !important;
+  color: #0f172a !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  text-decoration: none !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18) !important;
+}
+
+@media (max-width: 640px) {
+  .promo-banner-box .dt-kids-banner-btn,
+  a.dt-kids-banner-btn {
+    right: 14px !important;
+    bottom: 12px !important;
+    padding: 7px 14px !important;
+    font-size: 12px !important;
+  }
+}
+
+.dt-kids-banner-btn:hover {
+  background: #fde047;
+  transform: translateY(-2px);
+}
+
+@media (max-width: 640px) {
+  .dt-kids-banner-btn {
+    right: 14px;
+    bottom: 12px;
+    padding: 7px 14px;
+    font-size: 12px;
+  }
 }
 
 .promo-book-btn {
@@ -1287,4 +1329,31 @@
   .partner-card img {
     max-height: 38px;
   }
+}
+
+.featured-see-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #dbe7fb;
+  color: #163b8c;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 4px 12px rgba(15, 53, 135, 0.06);
+  transition: all 0.2s ease;
+}
+
+.featured-see-more:hover {
+  background: #1d5fd6;
+  border-color: #1d5fd6;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.featured-see-more i {
+  font-size: 11.5px;
 }

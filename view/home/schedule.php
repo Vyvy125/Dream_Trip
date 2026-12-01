@@ -32,6 +32,33 @@ if (!function_exists('scheduleBuildUrl')) {
   }
 }
 
+if (!isset($userFavoriteIds) || !is_array($userFavoriteIds)) {
+  if (session_status() === PHP_SESSION_NONE) {
+    @session_start();
+  }
+  $favUserId = (int) ($_SESSION['user']['id'] ?? $_SESSION['user_id'] ?? 0);
+  $userFavoriteIds = [];
+  if ($favUserId > 0) {
+    if (!class_exists('FavoriteModel') && is_file(__DIR__ . '/../../model/FavoriteModel.php')) {
+      require_once __DIR__ . '/../../model/FavoriteModel.php';
+    }
+    if (class_exists('FavoriteModel')) {
+      $favModel = new FavoriteModel();
+      $userFavoriteIds = $favModel->getFavoriteTourIdsByUser($favUserId);
+    }
+  }
+}
+
+$favoriteIdMap = [];
+foreach ($userFavoriteIds as $fid) {
+  $favoriteIdMap[(int) $fid] = true;
+}
+
+$currentRequestUri = $_SERVER['REQUEST_URI'] ?? 'index.php?controller=Schedule&action=index';
+if (!is_string($currentRequestUri) || $currentRequestUri === '' || preg_match('#^(https?:)?//#i', $currentRequestUri)) {
+  $currentRequestUri = 'index.php?controller=Schedule&action=index';
+}
+
 $featuredSchedules = $featuredSchedules ?? [];
 $favoriteSchedules = $favoriteSchedules ?? [];
 $curDuration       = $_GET['duration'] ?? 'all';
@@ -175,6 +202,8 @@ $curBudget      = $_GET['price'] ?? 'all';
         <div class="schedule-grid">
           <?php foreach ($featuredSchedules as $i => $tour): ?>
             <?php
+              $tourId = (int) ($tour['id'] ?? 0);
+              $isFav = $tourId > 0 && isset($favoriteIdMap[$tourId]);
               $imgName = trim($tour['image'] ?? '');
               $imgSrc = $imgName !== ''
                 ? 'public/images/tours/' . rawurlencode($imgName)
@@ -189,14 +218,23 @@ $curBudget      = $_GET['price'] ?? 'all';
             <article class="schedule-card">
               <div class="schedule-card__media">
                 <span class="schedule-card__badge"><?= htmlspecialchars($badge) ?></span>
-                <button
-                  type="button"
-                  class="schedule-card__fav"
-                  aria-label="Lưu lịch trình"
-                  onclick="this.classList.toggle('is-liked')"
+                <form
+                  method="POST"
+                  action="index.php?controller=Tour&action=toggleFavorite"
+                  class="schedule-fav-form"
+                  style="display:inline;"
                 >
-                  <i class="fa-regular fa-heart"></i>
-                </button>
+                  <input type="hidden" name="tour_id" value="<?= $tourId ?>">
+                  <input type="hidden" name="return_url" value="<?= htmlspecialchars($currentRequestUri, ENT_QUOTES, 'UTF-8') ?>">
+                  <button
+                    type="submit"
+                    class="schedule-card__fav js-fav-btn <?= $isFav ? 'is-liked is-active' : '' ?>"
+                    aria-label="Lưu lịch trình"
+                    onclick="this.classList.toggle('is-liked'); this.classList.toggle('is-active');"
+                  >
+                    <i class="<?= $isFav ? 'fa-solid' : 'fa-regular' ?> fa-heart"></i>
+                  </button>
+                </form>
                 <img
                   src="<?= htmlspecialchars($imgSrc) ?>"
                   alt="<?= htmlspecialchars($tour['title'] ?? '') ?>"
@@ -228,7 +266,7 @@ $curBudget      = $_GET['price'] ?? 'all';
                   </div>
 
                   <a
-                    href="index.php?controller=Tour&action=detail&id=<?= (int) ($tour['id'] ?? 0) ?>"
+                    href="index.php?controller=Tour&action=detail&id=<?= $tourId ?>"
                     class="schedule-card__btn"
                   >
                     <span>Xem lịch trình</span>
@@ -254,6 +292,8 @@ $curBudget      = $_GET['price'] ?? 'all';
           <div class="schedule-grid">
             <?php foreach ($favoriteSchedules as $i => $tour): ?>
               <?php
+                $tourId = (int) ($tour['id'] ?? 0);
+                $isFav = $tourId > 0 && isset($favoriteIdMap[$tourId]);
                 $imgName = trim($tour['image'] ?? '');
                 $imgSrc = $imgName !== ''
                   ? 'public/images/tours/' . rawurlencode($imgName)
@@ -268,14 +308,23 @@ $curBudget      = $_GET['price'] ?? 'all';
               <article class="schedule-card">
                 <div class="schedule-card__media">
                   <span class="schedule-card__badge"><?= htmlspecialchars($badge) ?></span>
-                  <button
-                    type="button"
-                    class="schedule-card__fav"
-                    aria-label="Lưu lịch trình"
-                    onclick="this.classList.toggle('is-liked')"
+                  <form
+                    method="POST"
+                    action="index.php?controller=Tour&action=toggleFavorite"
+                    class="schedule-fav-form"
+                    style="display:inline;"
                   >
-                    <i class="fa-regular fa-heart"></i>
-                  </button>
+                    <input type="hidden" name="tour_id" value="<?= $tourId ?>">
+                    <input type="hidden" name="return_url" value="<?= htmlspecialchars($currentRequestUri, ENT_QUOTES, 'UTF-8') ?>">
+                    <button
+                      type="submit"
+                      class="schedule-card__fav js-fav-btn <?= $isFav ? 'is-liked is-active' : '' ?>"
+                      aria-label="Lưu lịch trình"
+                      onclick="this.classList.toggle('is-liked'); this.classList.toggle('is-active');"
+                    >
+                      <i class="<?= $isFav ? 'fa-solid' : 'fa-regular' ?> fa-heart"></i>
+                    </button>
+                  </form>
                   <img
                     src="<?= htmlspecialchars($imgSrc) ?>"
                     alt="<?= htmlspecialchars($tour['title'] ?? '') ?>"
@@ -307,7 +356,7 @@ $curBudget      = $_GET['price'] ?? 'all';
                     </div>
 
                     <a
-                      href="index.php?controller=Tour&action=detail&id=<?= (int) ($tour['id'] ?? 0) ?>"
+                      href="index.php?controller=Tour&action=detail&id=<?= $tourId ?>"
                       class="schedule-card__btn"
                     >
                       <span>Xem lịch trình</span>

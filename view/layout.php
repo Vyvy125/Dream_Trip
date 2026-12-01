@@ -39,6 +39,7 @@
 
 	<script src="https://kit.fontawesome.com/300afa901c.js" crossorigin="anonymous"></script>
 
+	<script src="public/js/handleLikeTour.js" defer></script>
 	<script src="public/js/handleNewsCategory.js" defer></script>
 	<script src="public/js/main.js" defer></script>
 	<script src="public/js/handleTestimonialsCarousel.js" defer></script>

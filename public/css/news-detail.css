@@ -1,6 +1,6 @@
 /* Trang chi tiết bảng tin theo ID */
 .news-detail-section {
-  padding: 28px 0 56px;
+  padding: 88px 0 56px;
 }
 
 .news-detail__inner {
@@ -305,6 +305,7 @@
   .news-detail__inner {
     width: calc(100% - 32px);
   }
+
   .news-detail__body {
     padding: 18px 16px 22px;
   }

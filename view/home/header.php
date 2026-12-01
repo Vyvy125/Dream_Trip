@@ -22,8 +22,22 @@ $navItems = [
   ['ctrl' => 'Schedule', 'act' => 'index', 'label' => 'Lịch trình', 'icon' => 'fa-regular fa-calendar'],
   ['ctrl' => 'News',     'act' => 'index', 'label' => 'Tin tức',    'icon' => 'fa-regular fa-newspaper'],
   ['ctrl' => 'Review',   'act' => 'index', 'label' => 'Đánh giá',   'icon' => 'fa-regular fa-star'],
-  ['ctrl' => 'Contact',   'act' => 'index', 'label' => 'Liên hệ',   'icon' => 'fa-regular fa-star'],
+  ['ctrl' => 'Contact',  'act' => 'index', 'label' => 'Liên hệ',    'icon' => 'fa-solid fa-phone'],
 ];
+
+$sessionUser = is_array($_SESSION['user'] ?? null) ? $_SESSION['user'] : [];
+$currentUserName = trim((string) (
+  $sessionUser['fullname']
+  ?? $sessionUser['name']
+  ?? $_SESSION['user_name']
+  ?? ''
+));
+$nameParts = $currentUserName !== '' ? preg_split('/\s+/', $currentUserName) : [];
+$shortUserName = !empty($nameParts) ? (string) end($nameParts) : $currentUserName;
+$rawAvatar = trim((string) ($sessionUser['avatar'] ?? $_SESSION['user_avatar'] ?? ''));
+$avatarUrl = ($rawAvatar !== '' && is_file(__DIR__ . '/../../' . ltrim($rawAvatar, '/')))
+  ? ltrim($rawAvatar, '/')
+  : '';
 ?>
 
 <header class="site-header">
@@ -50,19 +64,48 @@ $navItems = [
 
     <!-- Khu vực tài khoản bên phải -->
     <div class="nav-auth">
-      <div class="nav-auth">
-        <?php
-          $currentUserName = $_SESSION['user']['fullname'] ?? $_SESSION['user_name'] ?? '';
-        ?>
-        <?php if (!empty($currentUserName)): ?>
-          <span class="user-greeting">
-            Xin chào, <?= htmlspecialchars($currentUserName) ?>
-          </span>
-          <a class="auth-btn btn-outline" href="index.php?controller=Auth&action=logout">
-            Đăng xuất
+      <?php if ($currentUserName !== ''): ?>
+        <div class="user-pill-wrap" id="headerUserWrap">
+          <a
+            href="index.php?controller=User&action=index"
+            class="header-user-pill <?= strcasecmp($currentController, 'User') === 0 ? 'is-active' : '' ?>"
+            title="Xem trang cá nhân"
+          >
+            <span class="header-user-pill__avatar">
+              <?php if ($avatarUrl !== ''): ?>
+                <img src="<?= htmlspecialchars($avatarUrl) ?>" alt="<?= htmlspecialchars($currentUserName) ?>">
+              <?php else: ?>
+                <i class="fa-solid fa-user"></i>
+              <?php endif; ?>
+            </span>
+            <span class="header-user-pill__text">Xin chào, <?= htmlspecialchars($shortUserName) ?></span>
+            <button
+              type="button"
+              class="header-user-pill__toggle"
+              id="headerUserMenuBtn"
+              aria-label="Mở menu tài khoản"
+              aria-expanded="false"
+            >
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
           </a>
-        <?php else: ?>
-          <!-- giữ nguyên nút Đăng nhập / Đăng ký của bạn ở dưới -->
+
+          <div class="header-user-dropdown" id="headerUserDropdown">
+            <a href="index.php?controller=User&action=index" class="header-user-dropdown__item">
+              <i class="fa-solid fa-address-card"></i>
+              <span>Trang cá nhân</span>
+            </a>
+            <a href="index.php?controller=Schedule&action=index" class="header-user-dropdown__item">
+              <i class="fa-regular fa-calendar-check"></i>
+              <span>Đơn đặt tour</span>
+            </a>
+            <a href="index.php?controller=Auth&action=logout" class="header-user-dropdown__item header-user-dropdown__item--danger">
+              <i class="fa-solid fa-right-from-bracket"></i>
+              <span>Đăng xuất</span>
+            </a>
+          </div>
+        </div>
+      <?php else: ?>
         <a class="auth-btn btn-ghost" href="index.php?controller=Auth&action=login">
           Đăng nhập
         </a>
@@ -73,3 +116,26 @@ $navItems = [
     </div>
   </div>
 </header>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const wrap = document.getElementById('headerUserWrap');
+  const toggleBtn = document.getElementById('headerUserMenuBtn');
+  const dropdown = document.getElementById('headerUserDropdown');
+  if (!wrap || !toggleBtn || !dropdown) return;
+
+  toggleBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const isOpen = dropdown.classList.toggle('is-open');
+    toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!wrap.contains(e.target)) {
+      dropdown.classList.remove('is-open');
+      toggleBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+});
+</script>

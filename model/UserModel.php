@@ -37,4 +37,48 @@ class UserModel extends MasterModel {
       ':email'    => $data['email'],
     ]);
   }
+
+  public function getUserById($id) {
+    $id = (int) $id;
+    if ($id <= 0) return null;
+
+    if (isset($this->conn) && $this->conn instanceof mysqli) {
+      $stmt = $this->conn->prepare("SELECT id, fullname, phone, province, district, birthday, email, created_at FROM users WHERE id = ? LIMIT 1");
+      if ($stmt) {
+        $stmt->bind_param("i", $id);
+        $stmt->execute();
+        $res = $stmt->get_result();
+        return $res ? $res->fetch_assoc() : null;
+      }
+    } elseif (isset($this->conn) && $this->conn instanceof PDO) {
+      $stmt = $this->conn->prepare("SELECT id, fullname, phone, province, district, birthday, email, created_at FROM users WHERE id = :id LIMIT 1");
+      $stmt->execute([':id' => $id]);
+      return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+    return null;
+  }
+
+  public function updateUserProfile($id, $fullname, $phone, $province, $district, $birthday) {
+    $id = (int) $id;
+    if ($id <= 0) return false;
+
+    if (isset($this->conn) && $this->conn instanceof mysqli) {
+      $stmt = $this->conn->prepare("UPDATE users SET fullname = ?, phone = ?, province = ?, district = ?, birthday = ? WHERE id = ?");
+      if ($stmt) {
+        $stmt->bind_param("sssssi", $fullname, $phone, $province, $district, $birthday, $id);
+        return $stmt->execute();
+      }
+    } elseif (isset($this->conn) && $this->conn instanceof PDO) {
+      $stmt = $this->conn->prepare("UPDATE users SET fullname = :fullname, phone = :phone, province = :province, district = :district, birthday = :birthday WHERE id = :id");
+      return $stmt->execute([
+        ':fullname' => $fullname,
+        ':phone'    => $phone,
+        ':province' => $province,
+        ':district' => $district,
+        ':birthday' => $birthday,
+        ':id'       => $id,
+      ]);
+    }
+    return false;
+  }
 }

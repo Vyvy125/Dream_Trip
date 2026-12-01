@@ -1,0 +1,205 @@
+.dt-kids-page {
+  background: #f3f8fd;
+  padding: 88px 0 60px;
+  min-height: 80vh;
+}
+
+.dt-kids-wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.dt-kids-breadcrumb {
+  font-size: 13px;
+  color: #64748b;
+  margin-bottom: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.dt-kids-breadcrumb a {
+  color: #1677ff;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.dt-kids-hero-banner {
+  border-radius: 20px;
+  min-height: 190px;
+  background-size: cover;
+  background-position: center 35%;
+  padding: 28px 32px;
+  display: flex;
+  align-items: center;
+  margin-bottom: 18px;
+  box-shadow: 0 10px 24px rgba(15, 35, 66, 0.08);
+}
+
+.dt-kids-hero-content h2 {
+  margin: 0 0 6px;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 800;
+  color: #0b4f9c;
+}
+
+.dt-kids-hero-content h2 span {
+  color: #1677ff;
+}
+
+.dt-kids-hero-content p {
+  margin: 0;
+  color: #1e293b;
+  font-weight: 600;
+}
+
+.dt-kids-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.dt-kids-regions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dt-reg-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.dt-reg-btn.is-active {
+  background: #1677ff;
+  border-color: #1677ff;
+  color: #ffffff;
+}
+
+.dt-kids-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dt-filter-select {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dt-kids-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dt-kids-card {
+  background: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 8px 20px rgba(15, 35, 66, 0.05);
+  display: flex;
+  flex-direction: column;
+}
+
+.dt-kids-card__thumb {
+  position: relative;
+  aspect-ratio: 16 / 10;
+}
+
+.dt-kids-card__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dt-kids-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: #e11d48;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 8px;
+}
+
+.dt-kids-card__body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.dt-kids-card__body h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.dt-kids-meta {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.dt-kids-footer {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.dt-kids-old {
+  display: block;
+  font-size: 11.5px;
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.dt-kids-price {
+  font-size: 15px;
+  font-weight: 800;
+  color: #1677ff;
+}
+
+.dt-kids-book-btn {
+  background: #1677ff;
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 7px 12px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+
+@media (max-width: 1024px) {
+  .dt-kids-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .dt-kids-grid { grid-template-columns: 1fr; }
+}

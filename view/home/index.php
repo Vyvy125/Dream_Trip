@@ -1,4 +1,7 @@
 <?php
+if (ob_get_level() === 0) {
+  ob_start();
+}
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -126,7 +129,7 @@ function getVehicleIcon(string $vehicle): string {
         <p class="section-subtitle">Những tour du lịch được yêu thích nhất hiện nay</p>
       </div>
 
-      <a href="index.php?controller=Explore&action=index" class="btn-view-more">
+      <a href="index.php?controller=Explore&action=index" class="featured-see-more">
         <span>Xem thêm</span>
         <i class="fa-solid fa-chevron-right"></i>
       </a>
@@ -151,10 +154,23 @@ function getVehicleIcon(string $vehicle): string {
                 <span class="tour-badge badge-promo">Khuyến mãi</span>
               <?php endif; ?>
 
-              <!-- Nút yêu thích góc phải -->
-              <button type="button" class="btn-wishlist" aria-label="Yêu thích">
-                <i class="fa-regular fa-heart"></i>
-              </button>
+             <?php
+                $tourId = (int) ($tour['id'] ?? $tour['tour_id'] ?? 0);
+                $isFav = in_array($tourId, $userFavoriteIds ?? [], true);
+                $currentUrl = $_SERVER['REQUEST_URI'] ?? 'index.php?controller=Home&action=index';
+              ?>
+              <form method="POST" action="index.php?controller=Tour&action=toggleFavorite" class="fav-heart-form">
+                <input type="hidden" name="tour_id" value="<?= $tourId ?>">
+                <input type="hidden" name="return_url" value="<?= htmlspecialchars($currentUrl, ENT_QUOTES, 'UTF-8') ?>">
+                <button
+                  type="submit"
+                  class="fav-heart-btn tour-heart-btn <?= $isFav ? 'is-active' : '' ?>"
+                  aria-label="Yêu thích tour"
+                  title="<?= $isFav ? 'Bỏ yêu thích' : 'Thêm vào yêu thích' ?>"
+                >
+                  <i class="<?= $isFav ? 'fa-solid' : 'fa-regular' ?> fa-heart"></i>
+                </button>
+              </form>
             </div>
 
             <div class="tour-card-body">
@@ -205,12 +221,8 @@ function getVehicleIcon(string $vehicle): string {
         class="promo-banner-img"
       >
 
-      <a
-        href="index.php?controller=Explore&action=index"
-        class="promo-book-btn"
-      >
-        <span>Đặt tour ngay</span>
-        <i class="fa-solid fa-arrow-right"></i>
+      <a href="index.php?controller=Explore&action=kidsPromo" class="dt-kids-banner-btn">
+        Đặt tour ngay →
       </a>
     </div>
   </div>

@@ -44,6 +44,18 @@ class Schedule {
       $viewFile = __DIR__ . '/../view/home/schedule.php';
     }
     require_once $viewFile;
+
+    if (session_status() === PHP_SESSION_NONE) {
+      session_start();
+    }
+
+    // Giữ nguyên phần lấy dữ liệu tour / lịch trình hiện tại của bạn ở đây...
+
+    $userId = (int) ($_SESSION['user']['id'] ?? $_SESSION['user_id'] ?? 0);
+    $favoriteModel = new FavoriteModel();
+    $userFavoriteIds = $favoriteModel->getFavoriteTourIdsByUser($userId);
+
+    require_once 'view/home/schedule.php';
   }
 
   public function recomment() {

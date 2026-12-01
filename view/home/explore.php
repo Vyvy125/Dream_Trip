@@ -1,528 +1,522 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+  session_start();
 }
+
+$favIds = $userFavoriteIds ?? [];
+if (empty($favIds)) {
+  $favUid = (int) ($_SESSION['user']['id'] ?? $_SESSION['user_id'] ?? 0);
+  if ($favUid > 0) {
+    if (!class_exists('FavoriteModel') && is_file(__DIR__ . '/../../model/FavoriteModel.php')) {
+      require_once __DIR__ . '/../../model/FavoriteModel.php';
+    }
+    if (class_exists('FavoriteModel')) {
+      $favIds = (new FavoriteModel())->getFavoriteTourIdsByUser($favUid);
+    }
+  }
+}
+$favMap = [];
+foreach ($favIds as $fid) {
+  $favMap[(int) $fid] = true;
+}
+
+$currentUrl = $_SERVER['REQUEST_URI'] ?? 'index.php?controller=Explore&action=index';
+if (!is_string($currentUrl) || $currentUrl === '' || preg_match('#^(https?:)?//#i', $currentUrl)) {
+  $currentUrl = 'index.php?controller=Explore&action=index';
+}
+
+// Gom dữ liệu tour cho trang index
+$rawTourPool = [];
+if (!empty($allToursList) && is_array($allToursList)) {
+  $rawTourPool = $allToursList;
+} elseif (!empty($tours) && is_array($tours)) {
+  $rawTourPool = $tours;
+} else {
+  foreach ([$featuredTours ?? [], $popularTours ?? [], $suggestedTours ?? []] as $bucket) {
+    if (is_array($bucket)) {
+      foreach ($bucket as $item) {
+        if (is_array($item)) {
+          $rawTourPool[] = $item;
+        }
+      }
+    }
+  }
+}
+
+// Khử trùng theo id và chuẩn hóa vùng miền
+$uniqueTours = [];
+$seenIds = [];
+foreach ($rawTourPool as $t) {
+  if (!is_array($t)) continue;
+  $tid = (int) ($t['id'] ?? 0);
+  if ($tid > 0) {
+    if (isset($seenIds[$tid])) continue;
+    $seenIds[$tid] = true;
+  }
+  $uniqueTours[] = $t;
+}
+
+$detectRegionKey = function (array $tour): string {
+  $rawRegion = mb_strtolower(trim((string) ($tour['region'] ?? $tour['area'] ?? '')), 'UTF-8');
+  if (in_array($rawRegion, ['north', 'mien-bac', 'mien_bac', 'bac', 'miền bắc'], true)) {
+    return 'north';
+  }
+  if (in_array($rawRegion, ['central', 'mien-trung', 'mien_trung', 'trung', 'miền trung'], true)) {
+    return 'central';
+  }
+  if (in_array($rawRegion, ['south', 'mien-nam', 'mien_nam', 'nam', 'miền nam'], true)) {
+    return 'south';
+  }
+
+  $text = mb_strtolower(
+    (string) ($tour['title'] ?? '') . ' ' .
+    (string) ($tour['destination'] ?? '') . ' ' .
+    (string) ($tour['departure_location'] ?? '') . ' ' .
+    (string) ($tour['description'] ?? ''),
+    'UTF-8'
+  );
+
+  foreach (['hà nội', 'hạ long', 'sapa', 'ninh bình', 'hà giang', 'mộc châu', 'cao bằng', 'mai châu', 'yên bái', 'hải phòng', 'miền bắc'] as $kw) {
+    if (mb_strpos($text, $kw, 0, 'UTF-8') !== false) return 'north';
+  }
+  foreach (['đà nẵng', 'hội an', 'huế', 'nha trang', 'đà lạt', 'quy nhơn', 'phú yên', 'quảng bình', 'phong nha', 'miền trung'] as $kw) {
+    if (mb_strpos($text, $kw, 0, 'UTF-8') !== false) return 'central';
+  }
+  foreach (['phú quốc', 'hồ chí minh', 'sài gòn', 'cần thơ', 'vũng tàu', 'đồng bằng sông cửu long', 'miền tây', 'côn đảo', 'tây ninh', 'miền nam'] as $kw) {
+    if (mb_strpos($text, $kw, 0, 'UTF-8') !== false) return 'south';
+  }
+
+  return 'central';
+};
+
+// Đếm số lượng theo từng miền trên toàn bộ danh sách gốc
+$regionCounts = [
+  'all'     => count($uniqueTours),
+  'north'   => 0,
+  'central' => 0,
+  'south'   => 0,
+];
+$destinationsList = [];
+foreach ($uniqueTours as &$tRef) {
+  $rk = $detectRegionKey($tRef);
+  $tRef['_region_key'] = $rk;
+  $regionCounts[$rk] = ($regionCounts[$rk] ?? 0) + 1;
+
+  $dest = trim((string) ($tRef['destination'] ?? $tRef['location'] ?? ''));
+  if ($dest !== '' && !in_array($dest, $destinationsList, true)) {
+    $destinationsList[] = $dest;
+  }
+}
+unset($tRef);
+
+// Đọc tham số lọc từ GET
+$qKeyword  = trim((string) ($_GET['q'] ?? $_GET['keyword'] ?? ''));
+$qRegion   = trim((string) ($_GET['region'] ?? 'all'));
+$qDest     = trim((string) ($_GET['destination'] ?? ''));
+$qPrice    = trim((string) ($_GET['price'] ?? 'all'));
+$qDuration = trim((string) ($_GET['duration'] ?? 'all'));
+$qSort     = trim((string) ($_GET['sort'] ?? 'popular'));
+$perPage   = 8;
+$curPage   = max(1, (int) ($_GET['page'] ?? 1));
+
+$regionAliasMap = [
+  'all'        => 'all',
+  'north'      => 'north',
+  'mien-bac'   => 'north',
+  'mien_bac'   => 'north',
+  'central'    => 'central',
+  'mien-trung' => 'central',
+  'mien_trung' => 'central',
+  'south'      => 'south',
+  'mien-nam'   => 'south',
+  'mien_nam'   => 'south',
+];
+$activeRegion = $regionAliasMap[mb_strtolower($qRegion, 'UTF-8')] ?? 'all';
+
+$filteredTours = array_values(array_filter($uniqueTours, function (array $tour) use ($qKeyword, $activeRegion, $qDest, $qPrice, $qDuration): bool {
+  if ($activeRegion !== 'all' && ($tour['_region_key'] ?? '') !== $activeRegion) {
+    return false;
+  }
+
+  if ($qKeyword !== '') {
+    $kwLower = mb_strtolower($qKeyword, 'UTF-8');
+    $haystack = mb_strtolower(
+      (string) ($tour['title'] ?? '') . ' ' .
+      (string) ($tour['destination'] ?? '') . ' ' .
+      (string) ($tour['departure_location'] ?? '') . ' ' .
+      (string) ($tour['description'] ?? ''),
+      'UTF-8'
+    );
+    if (mb_strpos($haystack, $kwLower, 0, 'UTF-8') === false) {
+      return false;
+    }
+  }
+
+  if ($qDest !== '') {
+    $destLower = mb_strtolower($qDest, 'UTF-8');
+    $tDestLower = mb_strtolower(
+      (string) ($tour['title'] ?? '') . ' ' .
+      (string) ($tour['destination'] ?? '') . ' ' .
+      (string) ($tour['location'] ?? ''),
+      'UTF-8'
+    );
+    if (mb_strpos($tDestLower, $destLower, 0, 'UTF-8') === false) {
+      return false;
+    }
+  }
+
+  $priceNum = is_numeric($tour['price'] ?? null) ? (float) $tour['price'] : 0.0;
+  if ($qPrice === 'under-3m' && ($priceNum <= 0 || $priceNum >= 3000000)) {
+    return false;
+  }
+  if ($qPrice === '3m-6m' && ($priceNum < 3000000 || $priceNum > 6000000)) {
+    return false;
+  }
+  if ($qPrice === 'over-6m' && $priceNum <= 6000000) {
+    return false;
+  }
+
+  if ($qDuration !== 'all') {
+    $durStr = mb_strtolower((string) ($tour['duration'] ?? ''), 'UTF-8');
+    preg_match('/(\d+)\s*ngày/u', $durStr, $dm);
+    $days = isset($dm[1]) ? (int) $dm[1] : 0;
+    if ($qDuration === '2d1n' && $days !== 2) return false;
+    if ($qDuration === '3d2n' && $days !== 3) return false;
+    if ($qDuration === '4d3n' && $days < 4) return false;
+  }
+
+  return true;
+}));
+
+if ($qSort === 'price-asc') {
+  usort($filteredTours, fn($a, $b) => ((float) ($a['price'] ?? 0)) <=> ((float) ($b['price'] ?? 0)));
+} elseif ($qSort === 'price-desc') {
+  usort($filteredTours, fn($a, $b) => ((float) ($b['price'] ?? 0)) <=> ((float) ($a['price'] ?? 0)));
+} elseif ($qSort === 'rating') {
+  usort($filteredTours, fn($a, $b) => ((float) ($b['rating'] ?? 4.8)) <=> ((float) ($a['rating'] ?? 4.8)));
+}
+
+$totalFiltered = count($filteredTours);
+$totalPages = max(1, (int) ceil($totalFiltered / $perPage));
+if ($curPage > $totalPages) {
+  $curPage = $totalPages;
+}
+$pagedTours = array_slice($filteredTours, ($curPage - 1) * $perPage, $perPage);
+
+$heroBg = is_file(__DIR__ . '/../../public/images/slide/slide.jpg')
+  ? 'public/images/slide/slide.jpg'
+  : (is_file(__DIR__ . '/../../public/images/slide/slide_2.jpg')
+    ? 'public/images/slide/slide_2.jpg'
+    : 'public/images/tours/halong.jpg');
+
+$badgeCycle = ['Hot', 'Khuyến mãi', 'Mới'];
 ?>
 
-<?php if (!empty($viewAll)): ?>
-  <!-- SLIDE THỪA HƯỞNG TỪ TRANG CHỦ -->
-  <section
-  class="explore-all-hero"
-  id="exploreAllHero"
-  style="background-image: url('public/images/slide/slide.jpg'); background-size: cover; background-position: center center; background-repeat: no-repeat;"
->
-  <div class="explore-all-hero__inner">
-    <a href="index.php?controller=Explore&action=index" class="explore-all-hero__back">
-      <i class="fa-solid fa-arrow-left"></i>
-      <span>Quay lại Khám phá</span>
-    </a>
-    <h1 class="explore-all-hero__title">Tất cả tour du lịch</h1>
-    <p class="explore-all-hero__subtitle">
-      Khám phá đầy đủ thông tin các tour nổi bật cùng DREAMTRIP!
-    </p>
-  </div>
-</section>
-
-  <!-- TẤT CẢ CÁC TOUR (HIỆN ĐẦY ĐỦ THÔNG TIN) -->
-  <section class="explore-all-tours">
-    <div class="explore-all-tours__inner">
-      <div class="explore-all-tours__head">
-        <h2 class="explore-all-tours__title">
-          <i class="fa-solid fa-suitcase-rolling"></i>
-          <span>Danh sách tất cả tour (<?= count($allToursList ?? []) ?>)</span>
-        </h2>
-      </div>
-
-      <?php if (empty($allToursList)): ?>
-        <div class="explore-all-empty">Hiện chưa có tour nào để hiển thị.</div>
-      <?php else: ?>
-        <div class="explore-all-grid">
-          <?php foreach ($allToursList as $tour): ?>
-            <?php
-              $tId       = (int) ($tour['id'] ?? 0);
-              $tTitle    = (string) ($tour['title'] ?? $tour['name'] ?? 'Tour du lịch DreamTrip');
-              $tDest     = (string) ($tour['destination'] ?? $tour['location'] ?? 'Việt Nam');
-              $tDepart   = (string) ($tour['departure'] ?? 'TP. Hồ Chí Minh');
-              $tDuration = (string) ($tour['duration'] ?? '3 ngày 2 đêm');
-              $tDesc     = (string) ($tour['description'] ?? $tour['short_desc'] ?? 'Hành trình trọn gói hấp dẫn, dịch vụ chu đáo cùng DREAMTRIP.');
-              $tPrice    = (string) ($tour['price_formatted'] ?? (is_numeric($tour['price'] ?? null)
-                ? number_format((float) $tour['price'], 0, ',', '.') . 'đ'
-                : ($tour['price'] ?? 'Liên hệ')));
-              $tImg      = (string) ($tour['image_url'] ?? (!empty($tour['image'])
-                ? (preg_match('#^(https?://|public/)#i', (string) $tour['image'])
-                  ? (string) $tour['image']
-                  : 'public/images/tours/' . rawurlencode(trim((string) $tour['image'])))
-                : 'public/images/tours/halong.jpg'));
-              $detailUrl = 'index.php?controller=Tour&action=detail&id=' . $tId;
-            ?>
-            <article class="explore-tour-card">
-              <a href="<?= htmlspecialchars($detailUrl) ?>" class="explore-tour-card__thumb">
-                <img src="<?= htmlspecialchars($tImg) ?>" alt="<?= htmlspecialchars($tTitle) ?>" loading="lazy">
-                <span class="explore-tour-card__badge">
-                  <i class="fa-solid fa-location-dot"></i>
-                  <?= htmlspecialchars($tDest) ?>
-                </span>
-              </a>
-
-              <div class="explore-tour-card__body">
-                <div class="explore-tour-card__meta">
-                  <span><i class="fa-regular fa-clock"></i> <?= htmlspecialchars($tDuration) ?></span>
-                  <span><i class="fa-solid fa-plane-departure"></i> <?= htmlspecialchars($tDepart) ?></span>
-                </div>
-
-                <h3 class="explore-tour-card__title">
-                  <a href="<?= htmlspecialchars($detailUrl) ?>"><?= htmlspecialchars($tTitle) ?></a>
-                </h3>
-
-                <p class="explore-tour-card__desc"><?= htmlspecialchars($tDesc) ?></p>
-
-                <div class="explore-tour-card__footer">
-                  <div class="explore-tour-card__price">
-                    <small>Giá tour</small>
-                    <strong><?= htmlspecialchars($tPrice) ?></strong>
-                  </div>
-                  <a href="<?= htmlspecialchars($detailUrl) ?>" class="explore-tour-card__btn">
-                    <span>Xem chi tiết</span>
-                    <i class="fa-solid fa-arrow-right"></i>
-                  </a>
-                </div>
-              </div>
-            </article>
-          <?php endforeach; ?>
-        </div>
-      <?php endif; ?>
+<section class="dt-explore-page">
+  <div class="dt-exp-hero" style="background-image: url('<?= htmlspecialchars($heroBg) ?>');">
+    <div class="dt-exp-hero__overlay"></div>
+    <div class="dt-exp-container dt-exp-hero__inner">
+      <h1>Khám phá tất cả tour du lịch</h1>
+      <p>Cùng <strong>DREAMTRIP</strong> trải nghiệm những hành trình tuyệt vời nhất!</p>
     </div>
-  </section>
-<?php else: ?>
+  </div>
 
-<section class="explore-hero">
-  <div class="explore-hero__inner">
-    <div class="explore-hero__content">
-      <div class="explore-hero__heading">
-        <span class="explore-hero__rays" aria-hidden="true"></span>
-        <h1 class="explore-hero__title">
-          <span class="title-main">Khám phá thế giới</span>
-          <span class="title-sub">theo cách của bạn</span>
-        </h1>
-        <span class="explore-hero__heart" aria-hidden="true">♡</span>
-      </div>
+  <div class="dt-exp-container dt-exp-body">
+    <form method="GET" action="index.php" class="dt-exp-panel" id="dtExploreFilterForm">
+      <input type="hidden" name="controller" value="Explore">
+      <input type="hidden" name="action" value="index">
+      <input type="hidden" name="region" id="dtExploreRegionInput" value="<?= htmlspecialchars($activeRegion) ?>">
 
-      <p class="explore-hero__subtitle">
-        Cùng DREAMTRIP bắt đầu hành trình mới ngay hôm nay!
-      </p>
-
-      <form class="explore-search-bar" action="index.php" method="GET">
-        <input type="hidden" name="controller" value="Explore">
-        <input type="hidden" name="action" value="index">
-
-        <div class="explore-search-input-wrap">
+      <div class="dt-exp-search-row">
+        <div class="dt-exp-search-box">
           <i class="fa-solid fa-magnifying-glass"></i>
           <input
             type="text"
-            id="explore-search-input"
-            name="keyword"
-            class="explore-search__input"
+            name="q"
+            id="dtExploreSearchInput"
+            value="<?= htmlspecialchars($qKeyword) ?>"
             placeholder="Bạn muốn đi đâu?"
             autocomplete="off"
-            >
+          >
+        </div>
+        <button type="submit" class="dt-exp-search-btn">
+          <span>Tìm kiếm</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </div>
+
+      <div class="dt-exp-filters">
+        <div class="dt-exp-filter">
+          <i class="fa-solid fa-location-dot"></i>
+          <div class="dt-exp-filter__col">
+            <small>Miền</small>
+            <select id="dtExploreRegionSelect" aria-label="Miền">
+              <option value="all" <?= $activeRegion === 'all' ? 'selected' : '' ?>>Tất cả miền</option>
+              <option value="north" <?= $activeRegion === 'north' ? 'selected' : '' ?>>Miền Bắc</option>
+              <option value="central" <?= $activeRegion === 'central' ? 'selected' : '' ?>>Miền Trung</option>
+              <option value="south" <?= $activeRegion === 'south' ? 'selected' : '' ?>>Miền Nam</option>
+            </select>
+          </div>
         </div>
 
-        <button type="submit" class="explore-search-btn">
-          Tìm kiếm
-        </button>
-      </form>
-    </div>
-  </div>
-</section>
-
-<?php
-$regions = [
-  [
-    'key'   => 'mien-bac',
-    'label' => 'Miền Bắc',
-    'icon'  => 'fa-solid fa-mountain-sun',
-    'image' => 'public/images/tours/mien-bac.jpg',
-  ],
-  [
-    'key'   => 'mien-trung',
-    'label' => 'Miền Trung',
-    'icon'  => 'fa-solid fa-landmark',
-    'image' => 'public/images/tours/mien-trung.jpg',
-  ],
-  [
-    'key'   => 'mien-nam',
-    'label' => 'Miền Nam',
-    'icon'  => 'fa-solid fa-umbrella-beach',
-    'image' => 'public/images/tours/mien-nam.jpg',
-  ],
-];
-$activeRegion = $_GET['region'] ?? '';
-?>
-
-<section class="region-explore-section">
-  <div class="region-explore__inner">
-    <div class="region-explore__header">
-      <h2 class="region-explore__title">
-        <i class="fa-solid fa-location-dot"></i>
-        <span>Khám phá theo vùng miền</span>
-      </h2>
-    </div>
-
-    <div class="region-grid">
-      <?php foreach ($regions as $region): ?>
-        <?php $isActive = ($activeRegion === $region['key']); ?>
-        <a
-          href="index.php?controller=Explore&action=index®ion=<?= urlencode($region['key']) ?>"
-          class="region-card <?= $isActive ? 'is-active' : '' ?>"
-        >
-          <img
-            src="<?= htmlspecialchars($region['image']) ?>"
-            alt="<?= htmlspecialchars($region['label']) ?>"
-            class="region-card__img"
-            loading="lazy"
-          >
-          <div class="region-card__overlay"></div>
-
-          <div class="region-card__badge">
-            <span class="region-card__icon">
-              <i class="<?= htmlspecialchars($region['icon']) ?>"></i>
-            </span>
-            <span class="region-card__name"><?= htmlspecialchars($region['label']) ?></span>
+        <div class="dt-exp-filter">
+          <i class="fa-solid fa-location-dot"></i>
+          <div class="dt-exp-filter__col">
+            <small>Điểm đến</small>
+            <select name="destination" aria-label="Điểm đến">
+              <option value="" <?= $qDest === '' ? 'selected' : '' ?>>Tất cả địa điểm</option>
+              <?php if (!empty($destinationsList)): ?>
+                <?php foreach ($destinationsList as $destOption): ?>
+                  <option value="<?= htmlspecialchars($destOption) ?>" <?= $qDest === $destOption ? 'selected' : '' ?>>
+                    <?= htmlspecialchars($destOption) ?>
+                  </option>
+                <?php endforeach; ?>
+              <?php else: ?>
+                <option value="Đà Nẵng" <?= $qDest === 'Đà Nẵng' ? 'selected' : '' ?>>Đà Nẵng - Hội An</option>
+                <option value="Hạ Long" <?= $qDest === 'Hạ Long' ? 'selected' : '' ?>>Vịnh Hạ Long</option>
+                <option value="Phú Quốc" <?= $qDest === 'Phú Quốc' ? 'selected' : '' ?>>Phú Quốc</option>
+                <option value="Sapa" <?= $qDest === 'Sapa' ? 'selected' : '' ?>>Sapa</option>
+                <option value="Nha Trang" <?= $qDest === 'Nha Trang' ? 'selected' : '' ?>>Nha Trang</option>
+              <?php endif; ?>
+            </select>
           </div>
-        </a>
-      <?php endforeach; ?>
-    </div>
-  </div>
-</section>
+        </div>
 
-<?php
-function extractDestinationLabel(string $title): string {
-  $clean = preg_replace(
-    '/^(Tour|Du lịch|Khám phá|Chinh phục|Hành trình|Cung đường|Tâm linh\s*&\s*biển đảo)\s+/iu',
-    '',
-    trim($title)
-  );
-
-  // Tách phần tên địa danh chính trước dấu '-' hoặc cụm dài
-  $parts = preg_split('/\s*[-–—|]\s*/u', (string) $clean);
-  $mainPart = trim($parts[0] ?? $clean);
-
-  // Rút gọn một số cụm phổ biến để vừa đẹp 1 dòng như mẫu
-  $replacements = [
-    '/^kỳ quan\s+/iu'          => '',
-    '/^thành phố ngàn hoa\s*/iu' => 'Đà Lạt',
-    '/^đảo ngọc thiên đường\s*/iu' => 'Phú Quốc',
-    '/^miền tây sông nước\s*/iu' => 'Miền Tây',
-  ];
-  $shortLabel = preg_replace(array_keys($replacements), array_values($replacements), $mainPart);
-
-  // Lấy tối đa 2-3 từ đầu nếu vẫn dài
-  $words = preg_split('/\s+/u', trim((string) $shortLabel));
-  if (count($words) > 3) {
-    $shortLabel = implode(' ', array_slice($words, 0, 2));
-  }
-
-  return $shortLabel !== '' ? $shortLabel : $title;
-}
-
-$suggestedTours = array_slice($suggestedTours ?? [], 0, 4);
-?>
-
-<section class="suggested-destinations-section">
-  <div class="suggested-destinations__inner">
-    <div class="suggested-destinations__header">
-      <h2 class="suggested-destinations__title">
-        <i class="fa-solid fa-star"></i>
-        <span>Điểm đến dành cho bạn</span>
-      </h2>
-
-      <a
-        href="index.php?controller=Explore&action=index&view=all"
-        class="suggested-destinations__view-all"
-      >
-        <span>Xem tất cả</span>
-        <i class="fa-solid fa-arrow-right"></i>
-      </a>
-    </div>
-
-    <div class="suggested-grid suggested-grid--four" id="suggestedFourGrid">
-      <?php foreach ($suggestedTours as $tour): ?>
-        <?php
-          $imgName = trim($tour['image'] ?? '');
-          $imgSrc = $imgName !== ''
-            ? 'public/images/tours/' . rawurlencode($imgName)
-            : 'public/images/tours/halong.jpg';
-          $shortName = extractDestinationLabel($tour['title'] ?? '');
-        ?>
-        <a
-          href="index.php?controller=Tour&action=detail&id=<?= (int) ($tour['id'] ?? 0) ?>"
-          class="suggested-card"
-          title="<?= htmlspecialchars($tour['title'] ?? '') ?>"
-        >
-          <div class="suggested-card__thumb">
-            <img
-              src="<?= htmlspecialchars($imgSrc) ?>"
-              alt="<?= htmlspecialchars($shortName) ?>"
-              loading="lazy"
-            >
+        <div class="dt-exp-filter">
+          <i class="fa-solid fa-tag"></i>
+          <div class="dt-exp-filter__col">
+            <small>Giá tiền</small>
+            <select name="price" aria-label="Giá tiền">
+              <option value="all" <?= $qPrice === 'all' ? 'selected' : '' ?>>Tất cả mức giá</option>
+              <option value="under-3m" <?= $qPrice === 'under-3m' ? 'selected' : '' ?>>Dưới 3.000.000đ</option>
+              <option value="3m-6m" <?= $qPrice === '3m-6m' ? 'selected' : '' ?>>3.000.000đ - 6.000.000đ</option>
+              <option value="over-6m" <?= $qPrice === 'over-6m' ? 'selected' : '' ?>>Trên 6.000.000đ</option>
+            </select>
           </div>
+        </div>
 
-          <div class="suggested-card__label">
-            <span><?= htmlspecialchars($shortName) ?></span>
+        <div class="dt-exp-filter">
+          <i class="fa-regular fa-calendar"></i>
+          <div class="dt-exp-filter__col">
+            <small>Thời gian</small>
+            <select name="duration" aria-label="Thời gian">
+              <option value="all" <?= $qDuration === 'all' ? 'selected' : '' ?>>Tất cả thời gian</option>
+              <option value="2d1n" <?= $qDuration === '2d1n' ? 'selected' : '' ?>>2 ngày 1 đêm</option>
+              <option value="3d2n" <?= $qDuration === '3d2n' ? 'selected' : '' ?>>3 ngày 2 đêm</option>
+              <option value="4d3n" <?= $qDuration === '4d3n' ? 'selected' : '' ?>>4 ngày 3 đêm+</option>
+            </select>
           </div>
-        </a>
-      <?php endforeach; ?>
-    </div>
-  </div>
-</section>
+        </div>
 
-<?php
-$travelStyles = [
-  [
-    'key'   => 'bien',
-    'label' => 'Du lịch biển',
-    'icon'  => 'fa-solid fa-umbrella-beach',
-    'color' => '#0ea5e9',
-  ],
-  [
-    'key'   => 'nghi-duong',
-    'label' => 'Nghỉ dưỡng',
-    'icon'  => 'fa-solid fa-spa',
-    'color' => '#ec4899',
-  ],
-  [
-    'key'   => 'thien-nhien',
-    'label' => 'Khám phá<br>thiên nhiên',
-    'icon'  => 'fa-solid fa-mountain',
-    'color' => '#0284c7',
-  ],
-  [
-    'key'   => 'van-hoa',
-    'label' => 'Du lịch văn hóa',
-    'icon'  => 'fa-solid fa-landmark',
-    'color' => '#d97706',
-  ],
-  [
-    'key'   => 'gia-dinh',
-    'label' => 'Du lịch<br>cùng gia đình',
-    'icon'  => 'fa-solid fa-people-group',
-    'color' => '#f59e0b',
-  ],
-  [
-    'key'   => 'check-in',
-    'label' => 'Check-in sống ảo',
-    'icon'  => 'fa-solid fa-camera',
-    'color' => '#1e3a8a',
-  ],
-];
-$activeStyle = $_GET['style'] ?? '';
-?>
-
-<section class="interest-explore-section">
-  <div class="interest-explore__inner">
-    <div class="interest-explore__left">
-      <h2 class="interest-explore__title">
-        <i class="fa-solid fa-compass"></i>
-        <span>Khám phá theo sở thích</span>
-      </h2>
-
-      <div class="interest-list">
-        <?php foreach ($travelStyles as $item): ?>
-          <?php $isActive = ($activeStyle === $item['key']); ?>
-          <a
-            href="index.php?controller=Explore&action=index&style=<?= urlencode($item['key']) ?>"
-            class="interest-item <?= $isActive ? 'is-active' : '' ?>"
-          >
-            <span class="interest-item__circle" style="--icon-color: <?= htmlspecialchars($item['color']) ?>;">
-              <i class="<?= htmlspecialchars($item['icon']) ?>"></i>
-            </span>
-            <span class="interest-item__label"><?= $item['label'] ?></span>
-          </a>
-        <?php endforeach; ?>
+        <div class="dt-exp-filter">
+          <i class="fa-solid fa-sliders"></i>
+          <div class="dt-exp-filter__col">
+            <small>Sắp xếp</small>
+            <select name="sort" aria-label="Sắp xếp">
+              <option value="popular" <?= $qSort === 'popular' ? 'selected' : '' ?>>Phổ biến nhất</option>
+              <option value="price-asc" <?= $qSort === 'price-asc' ? 'selected' : '' ?>>Giá thấp đến cao</option>
+              <option value="price-desc" <?= $qSort === 'price-desc' ? 'selected' : '' ?>>Giá cao đến thấp</option>
+              <option value="rating" <?= $qSort === 'rating' ? 'selected' : '' ?>>Đánh giá cao nhất</option>
+            </select>
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
-</section>
+    </form>
 
-<?php
-function formatShortDuration(string $duration): string {
-  $lower = mb_strtolower(trim($duration), 'UTF-8');
-  if (preg_match('/(\d+)\s*ngày?\s*(\d+)\s*đêm?/u', $lower, $m)) {
-    return $m[1] . 'N' . $m[2] . 'Đ';
-  }
-  return $duration;
-}
-
-$popularTours = array_slice($popularTours ?? [], 0, 4);
-?>
-
-<section class="popular-tours-section">
-  <div class="popular-tours__inner">
-    <div class="popular-tours__header">
-      <h2 class="popular-tours__title">
-        <i class="fa-solid fa-fire"></i>
-        <span>Tour được yêu thích</span>
-      </h2>
-
-      <a
-        href="index.php?controller=Explore&action=index&view=all"
-        class="popular-tours__view-all"
-      >
-        <span>Xem tất cả</span>
-        <i class="fa-solid fa-arrow-right"></i>
-      </a>
-    </div>
-
-    <div class="popular-tours-grid">
-      <?php foreach ($popularTours as $tour): ?>
-        <?php
-          $imgName = trim($tour['image'] ?? '');
-          $imgSrc = $imgName !== ''
-            ? 'public/images/tours/' . rawurlencode($imgName)
-            : 'public/images/tours/halong.jpg';
-          $shortDuration = formatShortDuration($tour['duration'] ?? '');
-          $priceFormatted = number_format((float) ($tour['price'] ?? 0), 0, ',', '.') . 'đ';
-        ?>
-        <a
-          href="index.php?controller=Tour&action=detail&id=<?= (int) ($tour['id'] ?? 0) ?>"
-          class="popular-tour-card"
+    <div class="dt-exp-tabs">
+      <?php
+        $tabDefs = [
+          'all'     => ['icon' => 'fa-compass',        'label' => 'Tất cả tour', 'count' => $regionCounts['all']],
+          'north'   => ['icon' => 'fa-mountain-sun',   'label' => 'Miền Bắc',    'count' => $regionCounts['north']],
+          'central' => ['icon' => 'fa-landmark-dome',  'label' => 'Miền Trung',  'count' => $regionCounts['central']],
+          'south'   => ['icon' => 'fa-umbrella-beach', 'label' => 'Miền Nam',    'count' => $regionCounts['south']],
+        ];
+        foreach ($tabDefs as $rk => $tb):
+          $isTabActive = ($activeRegion === $rk);
+      ?>
+        <button
+          type="button"
+          class="dt-exp-tab <?= $isTabActive ? 'is-active' : '' ?>"
+          data-region="<?= htmlspecialchars($rk) ?>"
         >
-          <div class="popular-tour-card__thumb">
-            <img
-              src="<?= htmlspecialchars($imgSrc) ?>"
-              alt="<?= htmlspecialchars($tour['title'] ?? '') ?>"
-              loading="lazy"
-            >
-          </div>
+          <i class="fa-solid <?= $tb['icon'] ?>"></i>
+          <span><?= htmlspecialchars($tb['label']) ?></span>
+          <small>(<?= (int) $tb['count'] ?>)</small>
+        </button>
+      <?php endforeach; ?>
+    </div>
 
-          <div class="popular-tour-card__body">
-            <div class="popular-tour-card__info">
-              <h3 class="popular-tour-card__title">
-                <?= htmlspecialchars($tour['title'] ?? '') ?>
-              </h3>
+    <?php if (empty($pagedTours)): ?>
+      <div class="dt-exp-empty">
+        <i class="fa-solid fa-map-location-dot"></i>
+        <p>Không tìm thấy tour phù hợp với tiêu chí lọc hiện tại.</p>
+        <a href="index.php?controller=Explore&action=index" class="dt-exp-reset">Đặt lại bộ lọc</a>
+      </div>
+    <?php else: ?>
+      <div class="dt-exp-grid">
+        <?php foreach ($pagedTours as $idx => $tour): ?>
+          <?php
+            $tourId = (int) ($tour['id'] ?? 0);
+            $isFav = $tourId > 0 && isset($favMap[$tourId]);
+            $title = (string) ($tour['title'] ?? $tour['name'] ?? 'Tour du lịch');
 
-              <div class="popular-tour-card__meta">
-                <i class="fa-regular fa-clock"></i>
-                <span><?= htmlspecialchars($shortDuration) ?></span>
-              </div>
+            $rawImg = trim((string) ($tour['image'] ?? $tour['image_url'] ?? ''));
+            if ($rawImg === '') {
+              $imgSrc = 'public/images/tours/halong.jpg';
+            } elseif (preg_match('#^(https?://|public/)#i', $rawImg)) {
+              $imgSrc = $rawImg;
+            } else {
+              $candidate = 'public/images/tours/' . $rawImg;
+              $imgSrc = is_file(__DIR__ . '/../../' . $candidate)
+                ? $candidate
+                : 'public/images/tours/halong.jpg';
+            }
 
-              <div class="popular-tour-card__price">
-                <?= htmlspecialchars($priceFormatted) ?>
-              </div>
+            $badge = trim((string) ($tour['badge'] ?? '')) ?: $badgeCycle[$idx % count($badgeCycle)];
+            $badgeCls = match (mb_strtolower($badge, 'UTF-8')) {
+              'khuyến mãi', 'ưu đãi' => 'is-promo',
+              'mới' => 'is-new',
+              default => 'is-hot',
+            };
+
+            $duration = (string) ($tour['duration'] ?? '3 ngày 2 đêm');
+            $vehicle  = (string) ($tour['vehicle'] ?? $tour['transport'] ?? 'Xe du lịch');
+            $rating   = number_format((float) ($tour['rating'] ?? 4.8), 1);
+            $reviews  = number_format((int) ($tour['reviews_count'] ?? 680), 0, ',', '.');
+            $priceNum = is_numeric($tour['price'] ?? null) ? (float) $tour['price'] : 0.0;
+            $priceTxt = $priceNum > 0
+              ? number_format($priceNum, 0, ',', '.') . 'đ'
+              : (string) ($tour['price'] ?? 'Liên hệ');
+            $detailUrl = 'index.php?controller=Tour&action=detail&id=' . $tourId;
+          ?>
+          <article class="dt-exp-card">
+            <div class="dt-exp-card__thumb">
+              <a href="<?= htmlspecialchars($detailUrl) ?>">
+                <img src="<?= htmlspecialchars($imgSrc) ?>" alt="<?= htmlspecialchars($title) ?>" loading="lazy">
+              </a>
+              <span class="dt-exp-card__badge <?= $badgeCls ?>"><?= htmlspecialchars($badge) ?></span>
+
+              <form method="POST" action="index.php?controller=Tour&action=toggleFavorite" class="dt-exp-card__fav-form">
+                <input type="hidden" name="tour_id" value="<?= $tourId ?>">
+                <input type="hidden" name="return_url" value="<?= htmlspecialchars($currentUrl, ENT_QUOTES, 'UTF-8') ?>">
+                <button
+                  type="submit"
+                  class="dt-exp-card__fav js-fav-btn <?= $isFav ? 'is-active' : '' ?>"
+                  aria-label="Yêu thích <?= htmlspecialchars($title) ?>"
+                  title="<?= $isFav ? 'Bỏ yêu thích' : 'Yêu thích' ?>"
+                >
+                  <i class="<?= $isFav ? 'fa-solid' : 'fa-regular' ?> fa-heart"></i>
+                </button>
+              </form>
             </div>
 
-            <span class="popular-tour-card__arrow" aria-hidden="true">
-              <i class="fa-solid fa-arrow-right"></i>
-            </span>
-          </div>
-        </a>
-      <?php endforeach; ?>
-    </div>
-  </div>
-</section>
+            <div class="dt-exp-card__body">
+              <h3 class="dt-exp-card__title">
+                <a href="<?= htmlspecialchars($detailUrl) ?>"><?= htmlspecialchars($title) ?></a>
+              </h3>
 
-<section class="trip-suggest-section">
-  <div class="trip-suggest__inner">
-    <div class="trip-suggest__header">
-      <h2 class="trip-suggest__title">
-        <i class="fa-regular fa-lightbulb"></i>
-        <span>Gợi ý chuyến đi</span>
-      </h2>
-    </div>
+              <div class="dt-exp-card__meta">
+                <span><i class="fa-regular fa-clock"></i> <?= htmlspecialchars($duration) ?></span>
+                <span>|</span>
+                <span><i class="fa-solid fa-bus"></i> <?= htmlspecialchars($vehicle) ?></span>
+              </div>
 
-    <div class="trip-suggest__banner">
-      <div class="trip-suggest__left">
-        <h3 class="trip-suggest__headline">
-          <span>Bạn chưa biết</span>
-          <span>đi đâu?</span>
-          <i class="fa-regular fa-heart" aria-hidden="true"></i>
-        </h3>
+              <div class="dt-exp-card__rating">
+                <i class="fa-solid fa-star"></i>
+                <strong><?= $rating ?></strong>
+                <span>(<?= $reviews ?> đánh giá)</span>
+              </div>
 
-        <p class="trip-suggest__desc">
-          Để DREAMTRIP gợi ý<br>
-          hành trình phù hợp nhất nhé!
-        </p>
-
-        <a
-          href="index.php?controller=Schedule&action=recomment"
-          class="trip-suggest__cta"
-        >
-          <span>Nhận gợi ý ngay</span>
-          <i class="fa-solid fa-arrow-right"></i>
-        </a>
+              <div class="dt-exp-card__foot">
+                <strong class="dt-exp-card__price"><?= htmlspecialchars($priceTxt) ?></strong>
+                <a href="<?= htmlspecialchars($detailUrl) ?>" class="dt-exp-card__cta">
+                  <span>Đặt ngay</span>
+                  <i class="fa-solid fa-arrow-right"></i>
+                </a>
+              </div>
+            </div>
+          </article>
+        <?php endforeach; ?>
       </div>
+    <?php endif; ?>
 
-      <div class="trip-suggest__right">
-        <ul class="trip-suggest__perks">
-          <li>
-            <i class="fa-solid fa-circle-check"></i>
-            <span>Tour phù hợp với ngân sách</span>
-          </li>
-          <li>
-            <i class="fa-solid fa-circle-check"></i>
-            <span>Điểm đến lý tưởng theo sở thích</span>
-          </li>
-          <li>
-            <i class="fa-solid fa-circle-check"></i>
-            <span>Lịch trình linh hoạt</span>
-          </li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="next-trip-cta-section">
-  <div class="next-trip-cta__inner">
-    <div class="next-trip-cta__banner">
-      <div class="next-trip-cta__content">
-        <h2 class="next-trip-cta__title">
-          Sẵn sàng cho chuyến đi tiếp theo?
-        </h2>
-
-        <p class="next-trip-cta__subtitle">
-          Cùng DREAMTRIP khám phá thêm nhiều điểm đến tuyệt vời khác!
-        </p>
-
-        <a
-            href="#explore-search-input"
-            id="scroll-to-search-btn"
-            class="next-trip-cta__btn"
-            >
-            <span>Khám phá ngay</span>
-            <i class="fa-solid fa-arrow-right"></i>
-        </a>
-      </div>
-    </div>
+    <?php if ($totalPages > 1): ?>
+      <nav class="dt-exp-pagination" aria-label="Phân trang">
+        <?php for ($p = 1; $p <= $totalPages; $p++): ?>
+          <?php
+            $qs = array_filter([
+              'controller'  => 'Explore',
+              'action'      => 'index',
+              'q'           => $qKeyword !== '' ? $qKeyword : null,
+              'region'      => $activeRegion !== 'all' ? $activeRegion : null,
+              'destination' => $qDest !== '' ? $qDest : null,
+              'price'       => $qPrice !== 'all' ? $qPrice : null,
+              'duration'    => $qDuration !== 'all' ? $qDuration : null,
+              'sort'        => $qSort !== 'popular' ? $qSort : null,
+              'page'        => $p,
+            ], fn($v) => $v !== null);
+            $href = 'index.php?' . http_build_query($qs);
+          ?>
+          <a href="<?= htmlspecialchars($href) ?>" class="dt-exp-page <?= $p === $curPage ? 'is-active' : '' ?>">
+            <?= $p ?>
+          </a>
+        <?php endfor; ?>
+      </nav>
+    <?php endif; ?>
   </div>
 </section>
 
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-  const ctaBtn = document.getElementById('scroll-to-search-btn');
-  const searchInput = document.getElementById('explore-search-input');
+(() => {
+  const form = document.getElementById('dtExploreFilterForm');
+  const regionInput = document.getElementById('dtExploreRegionInput');
+  const regionSelect = document.getElementById('dtExploreRegionSelect');
+  const tabs = document.querySelectorAll('.dt-exp-tab');
 
-  if (!ctaBtn || !searchInput) return;
+  if (form) {
+    const resetPageAndSubmit = () => {
+      let pageInput = form.querySelector('input[name="page"]');
+      if (!pageInput) {
+        pageInput = document.createElement('input');
+        pageInput.type = 'hidden';
+        pageInput.name = 'page';
+        form.appendChild(pageInput);
+      }
+      pageInput.value = '1';
+      form.submit();
+    };
 
-  ctaBtn.addEventListener('click', function (e) {
-    e.preventDefault();
-
-    // Cuộn lên vị trí thanh tìm kiếm có chừa khoảng trống cho header cố định
-    const headerOffset = 96;
-    const targetY =
-      searchInput.getBoundingClientRect().top + window.scrollY - headerOffset;
-
-    window.scrollTo({
-      top: Math.max(0, targetY),
-      behavior: 'smooth'
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const reg = tab.dataset.region || 'all';
+        if (regionInput) regionInput.value = reg;
+        if (regionSelect) regionSelect.value = reg;
+        resetPageAndSubmit();
+      });
     });
 
-    // Chờ cuộn gần xong rồi focus vào input (preventScroll tránh giật khung hình)
-    setTimeout(function () {
-      searchInput.focus({ preventScroll: true });
-    }, 450);
-  });
-});
-</script>
+    if (regionSelect) {
+      regionSelect.addEventListener('change', () => {
+        if (regionInput) regionInput.value = regionSelect.value;
+        resetPageAndSubmit();
+      });
+    }
 
-<?php endif; ?>
+    form.querySelectorAll('select:not(#dtExploreRegionSelect)').forEach((sel) => {
+      sel.addEventListener('change', resetPageAndSubmit);
+    });
+  }
+
+  document.querySelectorAll('.dt-exp-card__fav').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = !btn.classList.contains('is-active');
+      btn.classList.toggle('is-active', next);
+      const icon = btn.querySelector('i');
+      if (icon) {
+        icon.classList.toggle('fa-solid', next);
+        icon.classList.toggle('fa-regular', !next);
+      }
+    });
+  });
+})();
+</script>
