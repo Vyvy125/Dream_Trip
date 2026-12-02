@@ -8,11 +8,15 @@ document.addEventListener("DOMContentLoaded", () => {
     ],
     destination: [
       { value: "all", label: "Tất cả" },
-      { value: "thuy-si", label: "Thụy Sĩ" },
-      { value: "da-lat", label: "Đà Lạt" },
+      { value: "ha-noi", label: "Hà Nội" },
       { value: "ha-long", label: "Hạ Long" },
-      { value: "phu-quoc", label: "Phú Quốc" },
       { value: "sapa", label: "Sapa" },
+      { value: "da-lat", label: "Đà Lạt" },
+      { value: "da-nang", label: "Đà Nẵng" },
+      { value: "hue", label: "Huế" },
+      { value: "hcm", label: "TP. Hồ Chí Minh" },
+      { value: "vung-tau", label: "Vũng Tàu" },
+      { value: "phu-quoc", label: "Phú Quốc" },
     ],
     guests: [
       { value: "1", label: "1 người" },

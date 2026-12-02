@@ -1,215 +1,26 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-  session_start();
-}
+$badgeCycle = ['Hot', 'Khuyến mãi', 'Mới'];
 
-$favIds = $userFavoriteIds ?? [];
-if (empty($favIds)) {
-  $favUid = (int) ($_SESSION['user']['id'] ?? $_SESSION['user_id'] ?? 0);
-  if ($favUid > 0) {
-    if (!class_exists('FavoriteModel') && is_file(__DIR__ . '/../../model/FavoriteModel.php')) {
-      require_once __DIR__ . '/../../model/FavoriteModel.php';
-    }
-    if (class_exists('FavoriteModel')) {
-      $favIds = (new FavoriteModel())->getFavoriteTourIdsByUser($favUid);
-    }
-  }
-}
-$favMap = [];
-foreach ($favIds as $fid) {
-  $favMap[(int) $fid] = true;
-}
-
-$currentUrl = $_SERVER['REQUEST_URI'] ?? 'index.php?controller=Explore&action=index';
-if (!is_string($currentUrl) || $currentUrl === '' || preg_match('#^(https?:)?//#i', $currentUrl)) {
-  $currentUrl = 'index.php?controller=Explore&action=index';
-}
-
-// Gom dữ liệu tour cho trang index
-$rawTourPool = [];
-if (!empty($allToursList) && is_array($allToursList)) {
-  $rawTourPool = $allToursList;
-} elseif (!empty($tours) && is_array($tours)) {
-  $rawTourPool = $tours;
-} else {
-  foreach ([$featuredTours ?? [], $popularTours ?? [], $suggestedTours ?? []] as $bucket) {
-    if (is_array($bucket)) {
-      foreach ($bucket as $item) {
-        if (is_array($item)) {
-          $rawTourPool[] = $item;
-        }
-      }
-    }
-  }
-}
-
-// Khử trùng theo id và chuẩn hóa vùng miền
-$uniqueTours = [];
-$seenIds = [];
-foreach ($rawTourPool as $t) {
-  if (!is_array($t)) continue;
-  $tid = (int) ($t['id'] ?? 0);
-  if ($tid > 0) {
-    if (isset($seenIds[$tid])) continue;
-    $seenIds[$tid] = true;
-  }
-  $uniqueTours[] = $t;
-}
-
-$detectRegionKey = function (array $tour): string {
-  $rawRegion = mb_strtolower(trim((string) ($tour['region'] ?? $tour['area'] ?? '')), 'UTF-8');
-  if (in_array($rawRegion, ['north', 'mien-bac', 'mien_bac', 'bac', 'miền bắc'], true)) {
-    return 'north';
-  }
-  if (in_array($rawRegion, ['central', 'mien-trung', 'mien_trung', 'trung', 'miền trung'], true)) {
-    return 'central';
-  }
-  if (in_array($rawRegion, ['south', 'mien-nam', 'mien_nam', 'nam', 'miền nam'], true)) {
-    return 'south';
-  }
-
-  $text = mb_strtolower(
-    (string) ($tour['title'] ?? '') . ' ' .
-    (string) ($tour['destination'] ?? '') . ' ' .
-    (string) ($tour['departure_location'] ?? '') . ' ' .
-    (string) ($tour['description'] ?? ''),
-    'UTF-8'
-  );
-
-  foreach (['hà nội', 'hạ long', 'sapa', 'ninh bình', 'hà giang', 'mộc châu', 'cao bằng', 'mai châu', 'yên bái', 'hải phòng', 'miền bắc'] as $kw) {
-    if (mb_strpos($text, $kw, 0, 'UTF-8') !== false) return 'north';
-  }
-  foreach (['đà nẵng', 'hội an', 'huế', 'nha trang', 'đà lạt', 'quy nhơn', 'phú yên', 'quảng bình', 'phong nha', 'miền trung'] as $kw) {
-    if (mb_strpos($text, $kw, 0, 'UTF-8') !== false) return 'central';
-  }
-  foreach (['phú quốc', 'hồ chí minh', 'sài gòn', 'cần thơ', 'vũng tàu', 'đồng bằng sông cửu long', 'miền tây', 'côn đảo', 'tây ninh', 'miền nam'] as $kw) {
-    if (mb_strpos($text, $kw, 0, 'UTF-8') !== false) return 'south';
-  }
-
-  return 'central';
+$priceLabel = match ($qPrice) {
+  'under-3m' => 'Dưới 3.000.000đ',
+  '3m-6m'    => '3.000.000đ - 6.000.000đ',
+  'over-6m'  => 'Trên 6.000.000đ',
+  default    => 'Tất cả mức giá',
 };
 
-// Đếm số lượng theo từng miền trên toàn bộ danh sách gốc
-$regionCounts = [
-  'all'     => count($uniqueTours),
-  'north'   => 0,
-  'central' => 0,
-  'south'   => 0,
-];
-$destinationsList = [];
-foreach ($uniqueTours as &$tRef) {
-  $rk = $detectRegionKey($tRef);
-  $tRef['_region_key'] = $rk;
-  $regionCounts[$rk] = ($regionCounts[$rk] ?? 0) + 1;
+$durationLabel = match ($qDuration) {
+  '2d1n'  => '2 ngày 1 đêm',
+  '3d2n'  => '3 ngày 2 đêm',
+  '4d3n'  => '4 ngày 3 đêm+',
+  default => 'Tất cả thời gian',
+};
 
-  $dest = trim((string) ($tRef['destination'] ?? $tRef['location'] ?? ''));
-  if ($dest !== '' && !in_array($dest, $destinationsList, true)) {
-    $destinationsList[] = $dest;
-  }
-}
-unset($tRef);
-
-// Đọc tham số lọc từ GET
-$qKeyword  = trim((string) ($_GET['q'] ?? $_GET['keyword'] ?? ''));
-$qRegion   = trim((string) ($_GET['region'] ?? 'all'));
-$qDest     = trim((string) ($_GET['destination'] ?? ''));
-$qPrice    = trim((string) ($_GET['price'] ?? 'all'));
-$qDuration = trim((string) ($_GET['duration'] ?? 'all'));
-$qSort     = trim((string) ($_GET['sort'] ?? 'popular'));
-$perPage   = 8;
-$curPage   = max(1, (int) ($_GET['page'] ?? 1));
-
-$regionAliasMap = [
-  'all'        => 'all',
-  'north'      => 'north',
-  'mien-bac'   => 'north',
-  'mien_bac'   => 'north',
-  'central'    => 'central',
-  'mien-trung' => 'central',
-  'mien_trung' => 'central',
-  'south'      => 'south',
-  'mien-nam'   => 'south',
-  'mien_nam'   => 'south',
-];
-$activeRegion = $regionAliasMap[mb_strtolower($qRegion, 'UTF-8')] ?? 'all';
-
-$filteredTours = array_values(array_filter($uniqueTours, function (array $tour) use ($qKeyword, $activeRegion, $qDest, $qPrice, $qDuration): bool {
-  if ($activeRegion !== 'all' && ($tour['_region_key'] ?? '') !== $activeRegion) {
-    return false;
-  }
-
-  if ($qKeyword !== '') {
-    $kwLower = mb_strtolower($qKeyword, 'UTF-8');
-    $haystack = mb_strtolower(
-      (string) ($tour['title'] ?? '') . ' ' .
-      (string) ($tour['destination'] ?? '') . ' ' .
-      (string) ($tour['departure_location'] ?? '') . ' ' .
-      (string) ($tour['description'] ?? ''),
-      'UTF-8'
-    );
-    if (mb_strpos($haystack, $kwLower, 0, 'UTF-8') === false) {
-      return false;
-    }
-  }
-
-  if ($qDest !== '') {
-    $destLower = mb_strtolower($qDest, 'UTF-8');
-    $tDestLower = mb_strtolower(
-      (string) ($tour['title'] ?? '') . ' ' .
-      (string) ($tour['destination'] ?? '') . ' ' .
-      (string) ($tour['location'] ?? ''),
-      'UTF-8'
-    );
-    if (mb_strpos($tDestLower, $destLower, 0, 'UTF-8') === false) {
-      return false;
-    }
-  }
-
-  $priceNum = is_numeric($tour['price'] ?? null) ? (float) $tour['price'] : 0.0;
-  if ($qPrice === 'under-3m' && ($priceNum <= 0 || $priceNum >= 3000000)) {
-    return false;
-  }
-  if ($qPrice === '3m-6m' && ($priceNum < 3000000 || $priceNum > 6000000)) {
-    return false;
-  }
-  if ($qPrice === 'over-6m' && $priceNum <= 6000000) {
-    return false;
-  }
-
-  if ($qDuration !== 'all') {
-    $durStr = mb_strtolower((string) ($tour['duration'] ?? ''), 'UTF-8');
-    preg_match('/(\d+)\s*ngày/u', $durStr, $dm);
-    $days = isset($dm[1]) ? (int) $dm[1] : 0;
-    if ($qDuration === '2d1n' && $days !== 2) return false;
-    if ($qDuration === '3d2n' && $days !== 3) return false;
-    if ($qDuration === '4d3n' && $days < 4) return false;
-  }
-
-  return true;
-}));
-
-if ($qSort === 'price-asc') {
-  usort($filteredTours, fn($a, $b) => ((float) ($a['price'] ?? 0)) <=> ((float) ($b['price'] ?? 0)));
-} elseif ($qSort === 'price-desc') {
-  usort($filteredTours, fn($a, $b) => ((float) ($b['price'] ?? 0)) <=> ((float) ($a['price'] ?? 0)));
-} elseif ($qSort === 'rating') {
-  usort($filteredTours, fn($a, $b) => ((float) ($b['rating'] ?? 4.8)) <=> ((float) ($a['rating'] ?? 4.8)));
-}
-
-$totalFiltered = count($filteredTours);
-$totalPages = max(1, (int) ceil($totalFiltered / $perPage));
-if ($curPage > $totalPages) {
-  $curPage = $totalPages;
-}
-$pagedTours = array_slice($filteredTours, ($curPage - 1) * $perPage, $perPage);
-
-$heroBg = is_file(__DIR__ . '/../../public/images/slide/slide.jpg')
-  ? 'public/images/slide/slide.jpg'
-  : (is_file(__DIR__ . '/../../public/images/slide/slide_2.jpg')
-    ? 'public/images/slide/slide_2.jpg'
-    : 'public/images/tours/halong.jpg');
-
-$badgeCycle = ['Hot', 'Khuyến mãi', 'Mới'];
+$sortLabel = match ($qSort) {
+  'price-asc'  => 'Giá thấp đến cao',
+  'price-desc' => 'Giá cao đến thấp',
+  'rating'     => 'Đánh giá cao nhất',
+  default      => 'Phổ biến nhất',
+};
 ?>
 
 <section class="dt-explore-page">
@@ -226,6 +37,10 @@ $badgeCycle = ['Hot', 'Khuyến mãi', 'Mới'];
       <input type="hidden" name="controller" value="Explore">
       <input type="hidden" name="action" value="index">
       <input type="hidden" name="region" id="dtExploreRegionInput" value="<?= htmlspecialchars($activeRegion) ?>">
+      <input type="hidden" name="destination" id="dtExploreDestInput" value="<?= htmlspecialchars($qDest) ?>">
+      <input type="hidden" name="price" id="dtExplorePriceInput" value="<?= htmlspecialchars($qPrice) ?>">
+      <input type="hidden" name="duration" id="dtExploreDurationInput" value="<?= htmlspecialchars($qDuration) ?>">
+      <input type="hidden" name="sort" id="dtExploreSortInput" value="<?= htmlspecialchars($qSort) ?>">
 
       <div class="dt-exp-search-row">
         <div class="dt-exp-search-box">
@@ -246,78 +61,184 @@ $badgeCycle = ['Hot', 'Khuyến mãi', 'Mới'];
       </div>
 
       <div class="dt-exp-filters">
-        <div class="dt-exp-filter">
+        <!-- 1. Miền -->
+        <div class="dt-exp-filter dt-exp-dd" data-dd="region">
           <i class="fa-solid fa-location-dot"></i>
-          <div class="dt-exp-filter__col">
-            <small>Miền</small>
-            <select id="dtExploreRegionSelect" aria-label="Miền">
-              <option value="all" <?= $activeRegion === 'all' ? 'selected' : '' ?>>Tất cả miền</option>
-              <option value="north" <?= $activeRegion === 'north' ? 'selected' : '' ?>>Miền Bắc</option>
-              <option value="central" <?= $activeRegion === 'central' ? 'selected' : '' ?>>Miền Trung</option>
-              <option value="south" <?= $activeRegion === 'south' ? 'selected' : '' ?>>Miền Nam</option>
-            </select>
+          <button type="button" class="dt-exp-dd__trigger" id="dtRegionTrigger" aria-expanded="false">
+            <span class="dt-exp-filter__col">
+              <small>Miền</small>
+              <strong id="dtRegionLabel">
+                <?php
+                  echo match ($activeRegion) {
+                    'north'   => 'Miền Bắc',
+                    'central' => 'Miền Trung',
+                    'south'   => 'Miền Nam',
+                    default   => 'Tất cả miền',
+                  };
+                ?>
+              </strong>
+            </span>
+            <i class="fa-solid fa-chevron-down dt-exp-dd__arrow"></i>
+          </button>
+
+          <div class="dt-exp-dd__menu" id="dtRegionMenu" role="listbox">
+            <?php
+              $regionOptions = [
+                'all'     => 'Tất cả miền',
+                'north'   => 'Miền Bắc',
+                'central' => 'Miền Trung',
+                'south'   => 'Miền Nam',
+              ];
+              foreach ($regionOptions as $rVal => $rText):
+                $selected = ($activeRegion === $rVal);
+            ?>
+              <button
+                type="button"
+                class="dt-exp-dd__item <?= $selected ? 'is-selected' : '' ?>"
+                data-value="<?= htmlspecialchars($rVal) ?>"
+                data-label="<?= htmlspecialchars($rText) ?>"
+              >
+                <span class="dt-exp-dd__radio"></span>
+                <span><?= htmlspecialchars($rText) ?></span>
+              </button>
+            <?php endforeach; ?>
           </div>
         </div>
 
-        <div class="dt-exp-filter">
+        <!-- 2. Điểm đến -->
+        <div class="dt-exp-filter dt-exp-dd" data-dd="destination">
           <i class="fa-solid fa-location-dot"></i>
-          <div class="dt-exp-filter__col">
-            <small>Điểm đến</small>
-            <select name="destination" aria-label="Điểm đến">
-              <option value="" <?= $qDest === '' ? 'selected' : '' ?>>Tất cả địa điểm</option>
-              <?php if (!empty($destinationsList)): ?>
-                <?php foreach ($destinationsList as $destOption): ?>
-                  <option value="<?= htmlspecialchars($destOption) ?>" <?= $qDest === $destOption ? 'selected' : '' ?>>
-                    <?= htmlspecialchars($destOption) ?>
-                  </option>
-                <?php endforeach; ?>
-              <?php else: ?>
-                <option value="Đà Nẵng" <?= $qDest === 'Đà Nẵng' ? 'selected' : '' ?>>Đà Nẵng - Hội An</option>
-                <option value="Hạ Long" <?= $qDest === 'Hạ Long' ? 'selected' : '' ?>>Vịnh Hạ Long</option>
-                <option value="Phú Quốc" <?= $qDest === 'Phú Quốc' ? 'selected' : '' ?>>Phú Quốc</option>
-                <option value="Sapa" <?= $qDest === 'Sapa' ? 'selected' : '' ?>>Sapa</option>
-                <option value="Nha Trang" <?= $qDest === 'Nha Trang' ? 'selected' : '' ?>>Nha Trang</option>
-              <?php endif; ?>
-            </select>
+          <button type="button" class="dt-exp-dd__trigger" id="dtDestTrigger" aria-expanded="false">
+            <span class="dt-exp-filter__col">
+              <small>Điểm đến</small>
+              <strong id="dtDestLabel"><?= $qDest !== '' ? htmlspecialchars($qDest) : 'Tất cả địa điểm' ?></strong>
+            </span>
+            <i class="fa-solid fa-chevron-down dt-exp-dd__arrow"></i>
+          </button>
+
+          <div class="dt-exp-dd__menu" id="dtDestMenu" role="listbox">
+            <button
+              type="button"
+              class="dt-exp-dd__item <?= $qDest === '' ? 'is-selected' : '' ?>"
+              data-value=""
+              data-label="Tất cả địa điểm"
+            >
+              <span class="dt-exp-dd__radio"></span>
+              <span>Tất cả địa điểm</span>
+            </button>
+            <?php foreach ($currentDestinations as $destOpt): ?>
+              <button
+                type="button"
+                class="dt-exp-dd__item <?= $qDest === $destOpt ? 'is-selected' : '' ?>"
+                data-value="<?= htmlspecialchars($destOpt) ?>"
+                data-label="<?= htmlspecialchars($destOpt) ?>"
+              >
+                <span class="dt-exp-dd__radio"></span>
+                <span><?= htmlspecialchars($destOpt) ?></span>
+              </button>
+            <?php endforeach; ?>
           </div>
         </div>
 
-        <div class="dt-exp-filter">
+        <!-- 3. Giá tiền -->
+        <div class="dt-exp-filter dt-exp-dd" data-dd="price">
           <i class="fa-solid fa-tag"></i>
-          <div class="dt-exp-filter__col">
-            <small>Giá tiền</small>
-            <select name="price" aria-label="Giá tiền">
-              <option value="all" <?= $qPrice === 'all' ? 'selected' : '' ?>>Tất cả mức giá</option>
-              <option value="under-3m" <?= $qPrice === 'under-3m' ? 'selected' : '' ?>>Dưới 3.000.000đ</option>
-              <option value="3m-6m" <?= $qPrice === '3m-6m' ? 'selected' : '' ?>>3.000.000đ - 6.000.000đ</option>
-              <option value="over-6m" <?= $qPrice === 'over-6m' ? 'selected' : '' ?>>Trên 6.000.000đ</option>
-            </select>
+          <button type="button" class="dt-exp-dd__trigger" id="dtPriceTrigger" aria-expanded="false">
+            <span class="dt-exp-filter__col">
+              <small>Giá tiền</small>
+              <strong id="dtPriceLabel"><?= htmlspecialchars($priceLabel) ?></strong>
+            </span>
+            <i class="fa-solid fa-chevron-down dt-exp-dd__arrow"></i>
+          </button>
+
+          <div class="dt-exp-dd__menu" id="dtPriceMenu" role="listbox">
+            <?php
+              $priceOptions = [
+                'all'      => 'Tất cả mức giá',
+                'under-3m' => 'Dưới 3.000.000đ',
+                '3m-6m'    => '3.000.000đ - 6.000.000đ',
+                'over-6m'  => 'Trên 6.000.000đ',
+              ];
+              foreach ($priceOptions as $pVal => $pText):
+            ?>
+              <button
+                type="button"
+                class="dt-exp-dd__item <?= $qPrice === $pVal ? 'is-selected' : '' ?>"
+                data-value="<?= htmlspecialchars($pVal) ?>"
+                data-label="<?= htmlspecialchars($pText) ?>"
+              >
+                <span class="dt-exp-dd__radio"></span>
+                <span><?= htmlspecialchars($pText) ?></span>
+              </button>
+            <?php endforeach; ?>
           </div>
         </div>
 
-        <div class="dt-exp-filter">
+        <!-- 4. Thời gian -->
+        <div class="dt-exp-filter dt-exp-dd" data-dd="duration">
           <i class="fa-regular fa-calendar"></i>
-          <div class="dt-exp-filter__col">
-            <small>Thời gian</small>
-            <select name="duration" aria-label="Thời gian">
-              <option value="all" <?= $qDuration === 'all' ? 'selected' : '' ?>>Tất cả thời gian</option>
-              <option value="2d1n" <?= $qDuration === '2d1n' ? 'selected' : '' ?>>2 ngày 1 đêm</option>
-              <option value="3d2n" <?= $qDuration === '3d2n' ? 'selected' : '' ?>>3 ngày 2 đêm</option>
-              <option value="4d3n" <?= $qDuration === '4d3n' ? 'selected' : '' ?>>4 ngày 3 đêm+</option>
-            </select>
+          <button type="button" class="dt-exp-dd__trigger" id="dtDurationTrigger" aria-expanded="false">
+            <span class="dt-exp-filter__col">
+              <small>Thời gian</small>
+              <strong id="dtDurationLabel"><?= htmlspecialchars($durationLabel) ?></strong>
+            </span>
+            <i class="fa-solid fa-chevron-down dt-exp-dd__arrow"></i>
+          </button>
+
+          <div class="dt-exp-dd__menu" id="dtDurationMenu" role="listbox">
+            <?php
+              $durationOptions = [
+                'all'  => 'Tất cả thời gian',
+                '2d1n' => '2 ngày 1 đêm',
+                '3d2n' => '3 ngày 2 đêm',
+                '4d3n' => '4 ngày 3 đêm+',
+              ];
+              foreach ($durationOptions as $dVal => $dText):
+            ?>
+              <button
+                type="button"
+                class="dt-exp-dd__item <?= $qDuration === $dVal ? 'is-selected' : '' ?>"
+                data-value="<?= htmlspecialchars($dVal) ?>"
+                data-label="<?= htmlspecialchars($dText) ?>"
+              >
+                <span class="dt-exp-dd__radio"></span>
+                <span><?= htmlspecialchars($dText) ?></span>
+              </button>
+            <?php endforeach; ?>
           </div>
         </div>
 
-        <div class="dt-exp-filter">
+        <!-- 5. Sắp xếp -->
+        <div class="dt-exp-filter dt-exp-dd" data-dd="sort">
           <i class="fa-solid fa-sliders"></i>
-          <div class="dt-exp-filter__col">
-            <small>Sắp xếp</small>
-            <select name="sort" aria-label="Sắp xếp">
-              <option value="popular" <?= $qSort === 'popular' ? 'selected' : '' ?>>Phổ biến nhất</option>
-              <option value="price-asc" <?= $qSort === 'price-asc' ? 'selected' : '' ?>>Giá thấp đến cao</option>
-              <option value="price-desc" <?= $qSort === 'price-desc' ? 'selected' : '' ?>>Giá cao đến thấp</option>
-              <option value="rating" <?= $qSort === 'rating' ? 'selected' : '' ?>>Đánh giá cao nhất</option>
-            </select>
+          <button type="button" class="dt-exp-dd__trigger" id="dtSortTrigger" aria-expanded="false">
+            <span class="dt-exp-filter__col">
+              <small>Sắp xếp</small>
+              <strong id="dtSortLabel"><?= htmlspecialchars($sortLabel) ?></strong>
+            </span>
+            <i class="fa-solid fa-chevron-down dt-exp-dd__arrow"></i>
+          </button>
+
+          <div class="dt-exp-dd__menu" id="dtSortMenu" role="listbox">
+            <?php
+              $sortOptions = [
+                'popular'    => 'Phổ biến nhất',
+                'price-asc'  => 'Giá thấp đến cao',
+                'price-desc' => 'Giá cao đến thấp',
+                'rating'     => 'Đánh giá cao nhất',
+              ];
+              foreach ($sortOptions as $sVal => $sText):
+            ?>
+              <button
+                type="button"
+                class="dt-exp-dd__item <?= $qSort === $sVal ? 'is-selected' : '' ?>"
+                data-value="<?= htmlspecialchars($sVal) ?>"
+                data-label="<?= htmlspecialchars($sText) ?>"
+              >
+                <span class="dt-exp-dd__radio"></span>
+                <span><?= htmlspecialchars($sText) ?></span>
+              </button>
+            <?php endforeach; ?>
           </div>
         </div>
       </div>
@@ -357,8 +278,8 @@ $badgeCycle = ['Hot', 'Khuyến mãi', 'Mới'];
         <?php foreach ($pagedTours as $idx => $tour): ?>
           <?php
             $tourId = (int) ($tour['id'] ?? 0);
-            $isFav = $tourId > 0 && isset($favMap[$tourId]);
-            $title = (string) ($tour['title'] ?? $tour['name'] ?? 'Tour du lịch');
+            $isFav  = $tourId > 0 && isset($favMap[$tourId]);
+            $title  = (string) ($tour['title'] ?? $tour['name'] ?? 'Tour du lịch');
 
             $rawImg = trim((string) ($tour['image'] ?? $tour['image_url'] ?? ''));
             if ($rawImg === '') {
@@ -465,58 +386,3 @@ $badgeCycle = ['Hot', 'Khuyến mãi', 'Mới'];
     <?php endif; ?>
   </div>
 </section>
-
-<script>
-(() => {
-  const form = document.getElementById('dtExploreFilterForm');
-  const regionInput = document.getElementById('dtExploreRegionInput');
-  const regionSelect = document.getElementById('dtExploreRegionSelect');
-  const tabs = document.querySelectorAll('.dt-exp-tab');
-
-  if (form) {
-    const resetPageAndSubmit = () => {
-      let pageInput = form.querySelector('input[name="page"]');
-      if (!pageInput) {
-        pageInput = document.createElement('input');
-        pageInput.type = 'hidden';
-        pageInput.name = 'page';
-        form.appendChild(pageInput);
-      }
-      pageInput.value = '1';
-      form.submit();
-    };
-
-    tabs.forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const reg = tab.dataset.region || 'all';
-        if (regionInput) regionInput.value = reg;
-        if (regionSelect) regionSelect.value = reg;
-        resetPageAndSubmit();
-      });
-    });
-
-    if (regionSelect) {
-      regionSelect.addEventListener('change', () => {
-        if (regionInput) regionInput.value = regionSelect.value;
-        resetPageAndSubmit();
-      });
-    }
-
-    form.querySelectorAll('select:not(#dtExploreRegionSelect)').forEach((sel) => {
-      sel.addEventListener('change', resetPageAndSubmit);
-    });
-  }
-
-  document.querySelectorAll('.dt-exp-card__fav').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const next = !btn.classList.contains('is-active');
-      btn.classList.toggle('is-active', next);
-      const icon = btn.querySelector('i');
-      if (icon) {
-        icon.classList.toggle('fa-solid', next);
-        icon.classList.toggle('fa-regular', !next);
-      }
-    });
-  });
-})();
-</script>

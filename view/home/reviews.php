@@ -11,10 +11,13 @@ $curPage      = $curPage ?? 1;
 $totalPages   = $totalPages ?? 1;
 $errorMsg     = $errorMsg ?? '';
 $successMsg   = $successMsg ?? '';
-$formOld      = $formOld ?? [
+$isLoggedIn   = !empty($isLoggedIn);
+
+$allowedCategories = $allowedCategories ?? ($isLoggedIn ? ['all', 'mine'] : ['all']);
+$formOld = $formOld ?? [
   'author_name' => '',
   'tour_name'   => '',
-  'category'    => 'Tour trong nước',
+  'category'    => $isLoggedIn ? 'mine' : 'all',
   'rating'      => 5,
   'comment'     => '',
 ];
@@ -32,17 +35,16 @@ if (is_dir($slideDir)) {
 $heroSlides = !empty($slideFiles) ? $slideFiles : ['public/images/banners/home-banner.jpg'];
 $firstSlide = $heroSlides[0];
 
-$totalReviews = (int) ($stats['total'] ?? 0);
-$avgRating    = (float) ($stats['avg'] ?? 0.0);
+$totalReviews = (int) ($stats['total'] ?? ($stats['total_reviews'] ?? 0));
+$avgRating    = (float) ($stats['avg'] ?? ($stats['avg_rating'] ?? 0.0));
 $breakdown    = $stats['breakdown'] ?? [];
 
 $filterTabs = [
-  ['key' => 'all',                 'label' => 'Tất cả',               'icon' => 'fa-table-cells-large'],
-  ['key' => 'Tour trong nước',     'label' => 'Tour trong nước',      'icon' => 'fa-location-dot'],
-  ['key' => 'Tour nước ngoài',     'label' => 'Tour nước ngoài',      'icon' => 'fa-plane'],
-  ['key' => 'Kinh nghiệm du lịch', 'label' => 'Kinh nghiệm du lịch',  'icon' => 'fa-book-open'],
-  ['key' => 'Ưu đãi',              'label' => 'Ưu đãi',               'icon' => 'fa-tag'],
+  ['key' => 'all', 'label' => 'Tất cả', 'icon' => 'fa-table-cells-large'],
 ];
+if ($isLoggedIn) {
+  $filterTabs[] = ['key' => 'mine', 'label' => 'Của tôi', 'icon' => 'fa-user'];
+}
 
 $buildUrl = static function (array $overrides = []) use ($curCategory, $starFilter, $curSort, $curPage): string {
   $q = [
@@ -200,7 +202,9 @@ $buildUrl = static function (array $overrides = []) use ($curCategory, $starFilt
       <section class="rv-feed" aria-label="Danh sách đánh giá của khách hàng">
         <?php if (empty($reviews)): ?>
           <div class="rv-empty-card">
-            Chưa có đánh giá nào cho bộ lọc này. Hãy là người đầu tiên gửi đánh giá!
+            <?= $curCategory === 'mine'
+              ? 'Bạn chưa có đánh giá nào. Hãy gửi đánh giá đầu tiên của bạn!'
+              : 'Chưa có đánh giá nào cho bộ lọc này. Hãy là người đầu tiên gửi đánh giá!' ?>
           </div>
         <?php else: ?>
           <?php foreach ($reviews as $rv): ?>
@@ -380,8 +384,9 @@ $buildUrl = static function (array $overrides = []) use ($curCategory, $starFilt
               <span>Chuyên mục</span>
               <select name="category">
                 <?php foreach ($allowedCategories as $catOpt): ?>
+                  <?php if ($catOpt === 'all') continue; ?>
                   <option value="<?= htmlspecialchars($catOpt) ?>" <?= $formOld['category'] === $catOpt ? 'selected' : '' ?>>
-                    <?= htmlspecialchars($catOpt) ?>
+                    <?= $catOpt === 'mine' ? 'Của tôi' : htmlspecialchars($catOpt) ?>
                   </option>
                 <?php endforeach; ?>
               </select>

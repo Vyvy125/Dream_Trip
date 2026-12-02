@@ -406,27 +406,27 @@ function getVehicleIcon(string $vehicle): string {
     </div>
 
     <div class="partners-grid">
-      <a href="index.php?controller=Explore&action=index" class="partner-card" title="Vietnam Airlines">
+      <a href="" class="partner-card" title="Vietnam Airlines">
         <img src="public/images/partners/vietnam-airlines.png" alt="Vietnam Airlines" loading="lazy">
       </a>
 
-      <a href="index.php?controller=Explore&action=index" class="partner-card" title="Bamboo Airways">
+      <a href="" class="partner-card" title="Bamboo Airways">
         <img src="public/images/partners/bamboo-airways.png" alt="Bamboo Airways" loading="lazy">
       </a>
 
-      <a href="index.php?controller=Explore&action=index" class="partner-card" title="Vietjet Air">
+      <a href="" class="partner-card" title="Vietjet Air">
         <img src="public/images/partners/vietjet-air.png" alt="Vietjet Air" loading="lazy">
       </a>
 
-      <a href="index.php?controller=Explore&action=index" class="partner-card" title="Sabre">
+      <a href="" class="partner-card" title="Sabre">
         <img src="public/images/partners/sabre.png" alt="Sabre" loading="lazy">
       </a>
 
-      <a href="index.php?controller=Explore&action=index" class="partner-card" title="Booking.com">
+      <a href="" class="partner-card" title="Booking.com">
         <img src="public/images/partners/booking.png" alt="Booking.com" loading="lazy">
       </a>
 
-      <a href="index.php?controller=Explore&action=index" class="partner-card" title="Expedia">
+      <a href="" class="partner-card" title="Expedia">
         <img src="public/images/partners/expedia.png" alt="Expedia" loading="lazy">
       </a>
     </div>

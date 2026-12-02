@@ -459,3 +459,641 @@
     flex-wrap: wrap;
   }
 }
+
+/* ==================== ĐƠN ĐẶT TOUR & VÍ CỦA TÔI (TRANG USER) ==================== */
+
+.user-panel-card {
+  margin-bottom: 20px;
+}
+
+.user-panel-header {
+  margin-bottom: 14px;
+}
+
+.user-panel-title {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-panel-title i {
+  color: #1677ff;
+}
+
+.user-panel-subtitle {
+  margin: 0;
+  font-size: 13.5px;
+  color: #64748b;
+}
+
+/* Tabs trạng thái đơn đặt tour */
+.user-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.user-filter-tab {
+  padding: 7px 15px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid #dbe6f3;
+  background: #f8fbff;
+  color: #334155;
+  transition: all 0.18s ease;
+}
+
+.user-filter-tab:hover {
+  border-color: #93c5fd;
+  color: #1677ff;
+}
+
+.user-filter-tab.is-active {
+  border-color: #1677ff;
+  background: #1677ff;
+  color: #ffffff;
+}
+
+/* Trạng thái trống */
+.user-empty-box {
+  background: #f8fbff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 16px;
+  padding: 36px 20px;
+  text-align: center;
+}
+
+.user-empty-box__icon {
+  font-size: 30px;
+  color: #94a3b8;
+  margin-bottom: 8px;
+  display: block;
+}
+
+.user-empty-box__text {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.user-empty-box__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #1677ff;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.user-empty-box__cta:hover {
+  background: #0f5fd4;
+}
+
+.user-empty-inline {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  color: #64748b;
+}
+
+/* Danh sách đơn đặt tour */
+.user-orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.user-order-card {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 16px;
+  border: 1px solid #e3edf8;
+  box-shadow: 0 6px 18px rgba(15, 35, 66, 0.04);
+}
+
+.user-order-card__top {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+}
+
+.user-order-card__img {
+  width: 180px;
+  height: 118px;
+  object-fit: cover;
+  border-radius: 12px;
+  display: block;
+  background: #e2e8f0;
+}
+
+.user-order-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.user-order-badge--paid {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.user-order-badge--pending {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.user-order-badge--cancelled {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.user-order-card__title {
+  margin: 6px 0 8px;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.user-order-card__meta {
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.7;
+}
+
+.user-order-card__price {
+  margin-top: 8px;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #1677ff;
+}
+
+.user-order-card__side {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 26px;
+}
+
+.user-order-card__code {
+  font-size: 12.5px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.user-order-card__code strong {
+  color: #0f172a;
+}
+
+.user-order-card__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #1677ff;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.user-order-card__btn:hover {
+  background: #0f5fd4;
+}
+
+.user-order-card__details {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #eef2f7;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  font-size: 12.5px;
+  color: #475569;
+}
+
+.user-order-card__details-heading {
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 5px;
+}
+
+.user-order-card__details-heading i {
+  color: #1677ff;
+}
+
+.user-order-card__total-strong {
+  color: #0f172a;
+}
+
+/* Phân trang đơn đặt tour */
+.user-pagination {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.user-pagination__item {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #dbe6f3;
+}
+
+.user-pagination__item.is-active {
+  background: #1677ff;
+  color: #ffffff;
+  border-color: #1677ff;
+}
+
+/* Ví của tôi */
+.wallet-top-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.wallet-balance-card {
+  background: linear-gradient(135deg, #2589ff 0%, #1565d8 100%);
+  border-radius: 18px;
+  padding: 22px;
+  color: #ffffff;
+  box-shadow: 0 12px 24px rgba(22, 119, 255, 0.22);
+}
+
+.wallet-balance-card__label {
+  font-size: 13.5px;
+  opacity: 0.92;
+  font-weight: 600;
+}
+
+.wallet-balance-card__amount {
+  font-size: 30px;
+  font-weight: 800;
+  margin: 6px 0 14px;
+  letter-spacing: 0.3px;
+}
+
+.wallet-topup-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: none;
+  background: #ffffff;
+  color: #1677ff;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.wallet-deposit-form {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.wallet-deposit-form__input {
+  flex: 1;
+  min-width: 190px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: none;
+  font-size: 13.5px;
+  color: #0f172a;
+  outline: none;
+}
+
+.wallet-deposit-form__submit {
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: none;
+  background: #0f172a;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.wallet-promo-card {
+  background: #f8fbff;
+  border: 1px solid #e3edf8;
+  border-radius: 18px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.wallet-promo-card__head {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 6px;
+}
+
+.wallet-promo-card__head i {
+  color: #1677ff;
+}
+
+.wallet-promo-card__name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.wallet-promo-card__desc {
+  font-size: 12.5px;
+  color: #64748b;
+  margin-top: 4px;
+}
+
+.wallet-history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.wallet-history-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wallet-history-title i {
+  color: #1677ff;
+}
+
+.wallet-period-select {
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid #dbe6f3;
+  background: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.wallet-table-wrap {
+  overflow-x: auto;
+}
+
+.wallet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.wallet-table th {
+  padding: 10px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #64748b;
+  text-align: left;
+}
+
+.wallet-table th.is-right,
+.wallet-table td.is-right {
+  text-align: right;
+}
+
+.wallet-table th.is-center,
+.wallet-table td.is-center {
+  text-align: center;
+}
+
+.wallet-table td {
+  padding: 11px 8px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.wallet-table__time {
+  color: #475569;
+  white-space: nowrap;
+}
+
+.wallet-table__type {
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.wallet-table__desc {
+  color: #334155;
+}
+
+.wallet-table__amount {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.wallet-table__amount.is-plus {
+  color: #15803d;
+}
+
+.wallet-table__amount.is-minus {
+  color: #dc2626;
+}
+
+.wallet-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #dcfce7;
+  color: #15803d;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .wallet-top-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .user-order-card__top {
+    grid-template-columns: 1fr;
+  }
+
+  .user-order-card__img {
+    width: 100%;
+    height: 170px;
+  }
+
+  .user-order-card__side {
+    text-align: left;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .user-order-card__details {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== THÔNG BÁO (TRANG USER) ==================== */
+
+.notif-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.notif-toolbar .user-filter-tabs {
+  margin-bottom: 0;
+}
+
+.notif-mark-all-btn {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid #dbe6f3;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notif-mark-all-btn:hover {
+  border-color: #1677ff;
+  color: #1677ff;
+}
+
+.notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notif-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #e6eef8;
+  background: #ffffff;
+  text-decoration: none;
+  color: inherit;
+  transition: all 0.16s ease;
+}
+
+.notif-item.is-unread {
+  background: #f4f9ff;
+  border-color: #c7defd;
+}
+
+.notif-item:hover {
+  border-color: #93c5fd;
+  transform: translateY(-1px);
+}
+
+.notif-item__left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.notif-item__icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.notif-item__icon--promo {
+  background: #e0f2fe;
+  color: #0284c7;
+}
+
+.notif-item__icon--booking {
+  background: #dcfce7;
+  color: #16a34a;
+}
+
+.notif-item__icon--system {
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.notif-item__title {
+  margin: 0 0 3px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.notif-item__msg {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.notif-item__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.notif-item__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1677ff;
+  display: inline-block;
+}

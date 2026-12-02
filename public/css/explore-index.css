@@ -17,7 +17,7 @@
   width: 100%;
   min-height: 460px;
   background-size: cover;
-  background-position: center 35%; /* lấy cả đỉnh núi lẫn mặt nước + thuyền, không bị cắt cụt chóp */
+  background-position: center 35%;
   background-repeat: no-repeat;
   overflow: hidden;
   padding: 112px 0 115px;
@@ -26,7 +26,7 @@
 }
 
 .dt-exp-hero__overlay {
-  display: none; /* bỏ hoàn toàn lớp phủ màu/mờ */
+  display: none;
 }
 
 .dt-exp-hero__inner {
@@ -37,9 +37,10 @@
   margin: 0 0 8px;
   font-size: clamp(32px, 4.2vw, 48px);
   font-weight: 800;
-  color: #0b4f9c; /* xanh đậm giống tông chữ trang chủ */
+  color: #0b4f9c;
   line-height: 1.15;
   letter-spacing: -0.02em;
+  text-shadow: 0 2px 12px rgba(255, 255, 255, 0.75);
 }
 
 .dt-exp-hero h1 span,
@@ -52,6 +53,7 @@
   font-size: 16px;
   color: #153e6b;
   font-weight: 600;
+  text-shadow: 0 1px 8px rgba(255, 255, 255, 0.75);
 }
 
 .dt-exp-body {
@@ -84,6 +86,12 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.dt-exp-search-box:focus-within {
+  background: #ffffff;
+  border-color: #1677ff;
 }
 
 .dt-exp-search-box i {
@@ -113,10 +121,12 @@
   gap: 8px;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 0.18s ease, transform 0.18s ease;
 }
 
 .dt-exp-search-btn:hover {
   background: #1e40af;
+  transform: translateY(-1px);
 }
 
 .dt-exp-filters {
@@ -129,7 +139,8 @@
 }
 
 .dt-exp-filter {
-  height: 46px;
+  position: relative;
+  height: 50px;
   padding: 0 12px;
   border-radius: 12px;
   background: #f8fafc;
@@ -137,36 +148,150 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.dt-exp-filter:hover,
+.dt-exp-filter:focus-within {
+  background: #ffffff;
+  border-color: #93c5fd;
 }
 
 .dt-exp-filter > i {
   color: #0284c7;
   font-size: 14px;
+  flex-shrink: 0;
 }
 
 .dt-exp-filter__col {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   width: 100%;
   min-width: 0;
+  text-align: left;
 }
 
 .dt-exp-filter__col small {
   font-size: 10.5px;
   color: #64748b;
-  line-height: 1.1;
+  font-weight: 600;
+  line-height: 1.15;
 }
 
-.dt-exp-filter__col select {
-  width: 100%;
-  border: none;
-  background: transparent;
+.dt-exp-filter__col strong {
   font-size: 13px;
   font-weight: 700;
   color: #0f172a;
-  outline: none;
-  cursor: pointer;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Custom Dropdown Menu (5 bộ lọc) */
+.dt-exp-dd__trigger {
+  width: 100%;
+  border: none;
+  background: transparent;
   padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.dt-exp-dd__arrow {
+  font-size: 11px;
+  color: #64748b;
+  flex-shrink: 0;
+  transition: transform 0.18s ease;
+}
+
+.dt-exp-dd__trigger[aria-expanded="true"] .dt-exp-dd__arrow {
+  transform: rotate(180deg);
+}
+
+.dt-exp-dd__menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 220px;
+  width: max-content;
+  max-width: 280px;
+  max-height: 280px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #e3edf8;
+  border-radius: 16px;
+  padding: 8px;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
+  z-index: 40;
+}
+
+.dt-exp-filter[data-dd="sort"] .dt-exp-dd__menu {
+  left: auto;
+  right: 0;
+}
+
+.dt-exp-dd__menu.is-open {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dt-exp-dd__item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dt-exp-dd__item:hover {
+  background: #f1f5f9;
+  color: #1677ff;
+}
+
+.dt-exp-dd__item.is-selected {
+  background: #eff6ff;
+  color: #1677ff;
+  font-weight: 700;
+}
+
+.dt-exp-dd__radio {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dt-exp-dd__item.is-selected .dt-exp-dd__radio {
+  border-color: #1677ff;
+}
+
+.dt-exp-dd__item.is-selected .dt-exp-dd__radio::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1677ff;
 }
 
 .dt-exp-tabs {
@@ -189,6 +314,11 @@
   gap: 7px;
   cursor: pointer;
   transition: all 0.18s ease;
+}
+
+.dt-exp-tab:hover {
+  border-color: #93c5fd;
+  color: #1677ff;
 }
 
 .dt-exp-tab small {
@@ -304,6 +434,10 @@
   text-decoration: none;
 }
 
+.dt-exp-card__title a:hover {
+  color: #1677ff;
+}
+
 .dt-exp-card__meta {
   display: flex;
   flex-wrap: wrap;
@@ -355,6 +489,7 @@
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
+  transition: background-color 0.18s ease;
 }
 
 .dt-exp-card__cta:hover {
@@ -369,10 +504,10 @@
 }
 
 .dt-exp-page {
-  min-width: 32px;
-  height: 32px;
-  padding: 0 8px;
-  border-radius: 8px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 9px;
   background: #ffffff;
   border: 1px solid #dbe6f3;
   color: #334155;
@@ -382,6 +517,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.dt-exp-page:hover {
+  border-color: #93c5fd;
+  color: #1677ff;
 }
 
 .dt-exp-page.is-active {
@@ -427,5 +568,9 @@
   .dt-exp-filters,
   .dt-exp-grid {
     grid-template-columns: 1fr;
+  }
+  .dt-exp-dd__menu {
+    width: 100%;
+    max-width: 100%;
   }
 }

@@ -1,6 +1,10 @@
 <?php
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../model/TourModel.php';
+require_once __DIR__ . '/../model/WalletModel.php';
+if (is_file(__DIR__ . '/../model/NotificationModel.php')) {
+  require_once __DIR__ . '/../model/NotificationModel.php';
+}
 
 class Booking {
   private function ensureSession(): void {
@@ -75,130 +79,100 @@ class Booking {
     $adults = max(1, $adults);
     $children = max(0, $children);
     $childMultiplier = ($hasKidsPromo && $children > 0) ? (0.7 * 0.8) : 0.7;
-    // Em bé ($infants) luôn miễn phí (0đ), không cộng thêm vào giá tiền
     return ($unitPrice * $adults) + ($unitPrice * $childMultiplier * $children);
   }
 
+  private function formatPaymentLabel(string $method): string {
+    return match ($method) {
+      'bank' => 'Chuyển khoản ngân hàng',
+      'cash' => 'Thanh toán tiền mặt',
+      default => 'Ví DREAMTRIP',
+    };
+  }
+
   private function saveBookingToDatabase(array $bookingData): bool {
+    $userId = (int) ($bookingData['user_id'] ?? 0);
+    $tourId = (int) ($bookingData['tour_id'] ?? 0);
+    if ($userId <= 0 || $tourId <= 0) {
+      return false;
+    }
+
     $db = $this->getDbConnection();
     if ($db === null) {
       return false;
     }
 
+    $bookingCode    = (string) $bookingData['booking_code'];
+    $departureDate  = (string) $bookingData['departure_date'];
+    $guests         = max(1, (int) ($bookingData['adults'] ?? 1) + (int) ($bookingData['children'] ?? 0) + (int) ($bookingData['infants'] ?? 0));
+    $unitPrice      = (float) ($bookingData['unit_price'] ?? 0);
+    $totalPrice     = (float) ($bookingData['total_price'] ?? 0);
+    $paymentMethod  = $this->formatPaymentLabel((string) ($bookingData['payment_method'] ?? 'online'));
+    $status         = (string) ($bookingData['status'] ?? 'paid');
+    $destLabel      = (string) ($bookingData['destination_label'] ?? 'Việt Nam');
+    $durationLabel  = (string) ($bookingData['duration_label'] ?? '3 ngày 2 đêm');
+    $note           = (string) ($bookingData['note'] ?? '');
+
     try {
       if ($db instanceof mysqli) {
-        $chk = $db->query("SHOW TABLES LIKE 'bookings'");
-        if (!$chk || $chk->num_rows === 0) {
-          return false;
-        }
-        $colsRes = $db->query("SHOW COLUMNS FROM bookings");
-        if (!$colsRes) {
-          return false;
-        }
-        $availableCols = [];
-        while ($c = $colsRes->fetch_assoc()) {
-          if (!empty($c['Field'])) {
-            $availableCols[] = (string) $c['Field'];
-          }
-        }
-
-        $candidateMap = [
-          'booking_code'   => $bookingData['booking_code'],
-          'order_code'     => $bookingData['booking_code'],
-          'code'           => $bookingData['booking_code'],
-          'user_id'        => $bookingData['user_id'] > 0 ? $bookingData['user_id'] : null,
-          'tour_id'        => $bookingData['tour_id'],
-          'tour_title'     => $bookingData['tour_title'],
-          'departure_date' => $bookingData['departure_date'],
-          'adults'         => $bookingData['adults'],
-          'children'       => $bookingData['children'],
-          'infants'        => $bookingData['infants'],
-          'guests'         => $bookingData['adults'] + $bookingData['children'] + $bookingData['infants'],
-          'total_price'    => $bookingData['total_price'],
-          'total_amount'   => $bookingData['total_price'],
-          'payment_method' => $bookingData['payment_method'],
-          'status'         => 'paid',
-        ];
-
-        $insertCols = [];
-        $placeholders = [];
-        $types = '';
-        $values = [];
-
-        foreach ($candidateMap as $col => $val) {
-          if (in_array($col, $availableCols, true) && $val !== null) {
-            $insertCols[] = "`$col`";
-            $placeholders[] = '?';
-            if (is_int($val)) {
-              $types .= 'i';
-            } elseif (is_float($val)) {
-              $types .= 'd';
-            } else {
-              $types .= 's';
-            }
-            $values[] = $val;
-          }
-        }
-
-        if (empty($insertCols)) {
-          return false;
-        }
-
-        $sql = "INSERT INTO bookings (" . implode(', ', $insertCols) . ") VALUES (" . implode(', ', $placeholders) . ")";
+        $sql = "
+          INSERT INTO tour_bookings (
+            booking_code, user_id, tour_id, departure_date, guests,
+            unit_price, total_price, payment_method, status,
+            destination_label, duration_label, note, booked_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+        ";
         $stmt = $db->prepare($sql);
         if (!$stmt) {
           return false;
         }
-        $stmt->bind_param($types, ...$values);
+        $stmt->bind_param(
+          "siisiddsssss",
+          $bookingCode,
+          $userId,
+          $tourId,
+          $departureDate,
+          $guests,
+          $unitPrice,
+          $totalPrice,
+          $paymentMethod,
+          $status,
+          $destLabel,
+          $durationLabel,
+          $note
+        );
         $ok = $stmt->execute();
         $stmt->close();
         return (bool) $ok;
       }
 
       if ($db instanceof PDO) {
-        $chk = $db->query("SHOW TABLES LIKE 'bookings'");
-        if (!$chk || $chk->rowCount() === 0) {
-          return false;
-        }
-        $colsStmt = $db->query("SHOW COLUMNS FROM bookings");
-        $availableCols = $colsStmt ? $colsStmt->fetchAll(PDO::FETCH_COLUMN) : [];
-        if (empty($availableCols)) {
-          return false;
-        }
-
-        $candidateMap = [
-          'booking_code'   => $bookingData['booking_code'],
-          'order_code'     => $bookingData['booking_code'],
-          'code'           => $bookingData['booking_code'],
-          'user_id'        => $bookingData['user_id'] > 0 ? $bookingData['user_id'] : null,
-          'tour_id'        => $bookingData['tour_id'],
-          'tour_title'     => $bookingData['tour_title'],
-          'departure_date' => $bookingData['departure_date'],
-          'adults'         => $bookingData['adults'],
-          'children'       => $bookingData['children'],
-          'infants'        => $bookingData['infants'],
-          'guests'         => $bookingData['adults'] + $bookingData['children'] + $bookingData['infants'],
-          'total_price'    => $bookingData['total_price'],
-          'total_amount'   => $bookingData['total_price'],
-          'payment_method' => $bookingData['payment_method'],
-          'status'         => 'paid',
-        ];
-
-        $insertCols = [];
-        $params = [];
-        foreach ($candidateMap as $col => $val) {
-          if (in_array($col, $availableCols, true) && $val !== null) {
-            $insertCols[] = "`$col`";
-            $params[':' . $col] = $val;
-          }
-        }
-        if (empty($insertCols)) {
-          return false;
-        }
-
-        $sql = "INSERT INTO bookings (" . implode(', ', $insertCols) . ") VALUES (" . implode(', ', array_keys($params)) . ")";
+        $sql = "
+          INSERT INTO tour_bookings (
+            booking_code, user_id, tour_id, departure_date, guests,
+            unit_price, total_price, payment_method, status,
+            destination_label, duration_label, note, booked_at
+          ) VALUES (
+            :booking_code, :user_id, :tour_id, :departure_date, :guests,
+            :unit_price, :total_price, :payment_method, :status,
+            :destination_label, :duration_label, :note, NOW()
+          )
+        ";
         $stmt = $db->prepare($sql);
-        return $stmt->execute($params);
+        return $stmt->execute([
+          ':booking_code'    => $bookingCode,
+          ':user_id'         => $userId,
+          ':tour_id'         => $tourId,
+          ':departure_date'  => $departureDate,
+          ':guests'          => $guests,
+          ':unit_price'      => $unitPrice,
+          ':total_price'     => $totalPrice,
+          ':payment_method'  => $paymentMethod,
+          ':status'          => $status,
+          ':destination_label' => $destLabel,
+          ':duration_label'  => $durationLabel,
+          ':note'            => $note,
+        ]);
       }
     } catch (\Throwable $e) {
       return false;
@@ -223,13 +197,14 @@ class Booking {
     $tour = $this->findTourById($tourId);
     $unitPrice = is_numeric($tour['price'] ?? null) ? (float) $tour['price'] : 3500000.0;
     $tourTitle = (string) ($tour['title'] ?? $tour['name'] ?? 'Tour du lịch');
+    $destLabel = (string) ($tour['destination'] ?? $tour['region'] ?? 'Việt Nam');
+    $durationLabel = (string) ($tour['duration'] ?? '3 ngày 2 đêm');
 
     $step = (int) ($_REQUEST['step'] ?? 1);
     if (!in_array($step, [1, 2, 3], true)) {
       $step = 1;
     }
 
-    // Chỉ bật ưu đãi trẻ em nếu người dùng đã bấm nút ở Ảnh 1 ($_SESSION['kids_promo'])
     $hasKidsPromo = !empty($_SESSION['kids_promo']) || (($_GET['promo'] ?? '') === 'kids' && !empty($_SESSION['kids_promo']));
     $promoCode = $hasKidsPromo ? (string) ($_SESSION['kids_promo_code'] ?? 'KID20') : '';
 
@@ -254,6 +229,9 @@ class Booking {
       : 0;
 
     $userId = (int) ($_SESSION['user']['id'] ?? $_SESSION['user_id'] ?? 0);
+    $walletModel = new WalletModel();
+    $walletBalance = $userId > 0 ? $walletModel->getBalance($userId) : 0.0;
+    $walletError = '';
     $completedBooking = $_SESSION['last_booking'] ?? null;
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -262,25 +240,58 @@ class Booking {
       if ($submittedAction === 'to_payment') {
         $step = 2;
       } elseif ($submittedAction === 'complete_payment') {
-        $bookingCode = 'DT' . date('Ymd') . '-' . str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT);
-        $record = [
-          'booking_code'   => $bookingCode,
-          'user_id'        => $userId,
-          'tour_id'        => $tourId,
-          'tour_title'     => $tourTitle,
-          'departure_date' => $departureDate,
-          'adults'         => $adults,
-          'children'       => $children,
-          'infants'        => $infants,
-          'total_price'    => $totalPrice,
-          'payment_method' => $paymentMethod,
-          'created_at'     => date('Y-m-d H:i:s'),
-        ];
+        if ($userId <= 0) {
+          $walletError = 'Vui lòng đăng nhập tài khoản trước khi đặt tour.';
+          $step = 2;
+        } else {
+          $bookingCode = '#DT' . date('ymdHis') . random_int(10, 99);
+          $txDesc = $tourTitle . ' (' . $bookingCode . ')';
+          $payResult = $walletModel->payForBooking($userId, $totalPrice, $txDesc);
+          $walletBalance = isset($payResult['balance']) ? (float) $payResult['balance'] : $walletBalance;
 
-        $this->saveBookingToDatabase($record);
-        $_SESSION['last_booking'] = $record;
-        $completedBooking = $record;
-        $step = 3;
+          if (empty($payResult['ok'])) {
+            $walletError = (string) ($payResult['message'] ?? 'Số dư không đủ để đặt tour.');
+            $step = 2;
+          } else {
+            $note = trim((string) ($_POST['note'] ?? "Người lớn: {$adults}, Trẻ em: {$children}, Em bé: {$infants}"));
+            $record = [
+              'booking_code'      => $bookingCode,
+              'user_id'           => $userId,
+              'tour_id'           => $tourId,
+              'tour_title'        => $tourTitle,
+              'departure_date'    => $departureDate,
+              'adults'            => $adults,
+              'children'          => $children,
+              'infants'           => $infants,
+              'unit_price'        => $unitPrice,
+              'total_price'       => $totalPrice,
+              'payment_method'    => $paymentMethod,
+              'status'            => 'paid',
+              'destination_label' => $destLabel,
+              'duration_label'    => $durationLabel,
+              'note'              => $note,
+              'created_at'        => date('Y-m-d H:i:s'),
+            ];
+
+            $saved = $this->saveBookingToDatabase($record);
+            if ($saved && class_exists('NotificationModel')) {
+              $notifModel = new NotificationModel();
+              $departVi = strtotime($departureDate) ? date('d/m/Y', strtotime($departureDate)) : $departureDate;
+              $notifModel->addNotification(
+                $userId,
+                'booking',
+                'Đơn đặt tour ' . $bookingCode . ' đã được xác nhận',
+                'Tour "' . $tourTitle . '" khởi hành ngày ' . $departVi . ' đã thanh toán ' . number_format($totalPrice, 0, ',', '.') . 'đ.',
+                'check',
+                'index.php?controller=User&action=index&tab=orders'
+              );
+            }
+
+            $_SESSION['last_booking'] = $record;
+            $completedBooking = $record;
+            $step = 3;
+          }
+        }
       }
     } elseif ($step === 3 && is_array($completedBooking) && (int) ($completedBooking['tour_id'] ?? 0) === $tourId) {
       $departureDate = (string) ($completedBooking['departure_date'] ?? $departureDate);

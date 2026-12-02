@@ -344,6 +344,21 @@ $formatViDate = function (string $ymd): string {
               </label>
             </div>
 
+            <?php if (!empty($walletError)): ?>
+              <div class="checkout-wallet-error" style="margin-bottom:14px;padding:12px 14px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <span>
+                  <i class="fa-solid fa-circle-exclamation"></i>
+                  <?= htmlspecialchars($walletError) ?>
+                </span>
+                <a
+                  href="index.php?controller=User&action=index&tab=wallet"
+                  style="color:#1677ff;text-decoration:underline;font-weight:700;white-space:nowrap;"
+                >
+                  Nạp tiền ngay
+                </a>
+              </div>
+            <?php endif; ?>
+
             <button type="submit" class="dt-primary-btn">
               <i class="fa-solid fa-lock"></i>
               <span>Hoàn tất đặt tour</span>
