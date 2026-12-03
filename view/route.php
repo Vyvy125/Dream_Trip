@@ -36,6 +36,10 @@
         case "Booking":
             $controller = new Booking();
             break;
+        case "Admin":
+            $controller = new Admin();
+            $controller->{$action}();
+            break;
     }
     $controller->{$action}();
 ?>

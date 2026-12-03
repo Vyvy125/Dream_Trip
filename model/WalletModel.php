@@ -31,6 +31,78 @@ class WalletModel extends WalletBaseModel {
     return null;
   }
 
+  public function refundBooking(int $userId, float $amount, string $description): array {
+    if ($userId <= 0 || $amount <= 0) {
+      return ['ok' => false, 'message' => 'Số tiền hoàn lại không hợp lệ.'];
+    }
+    $this->ensureWallet($userId);
+    $db = $this->db();
+    if ($db === null) {
+      return ['ok' => false, 'message' => 'Không thể kết nối cơ sở dữ liệu.'];
+    }
+
+    try {
+      if ($db instanceof mysqli) {
+        $db->begin_transaction();
+
+        $u = $db->prepare("UPDATE user_wallets SET balance = balance + ? WHERE user_id = ?");
+        $u->bind_param("di", $amount, $userId);
+        $u->execute();
+        $u->close();
+
+        $q = $db->prepare("SELECT balance FROM user_wallets WHERE user_id = ? LIMIT 1");
+        $q->bind_param("i", $userId);
+        $q->execute();
+        $newBalance = (float) ($q->get_result()->fetch_assoc()['balance'] ?? 0);
+        $q->close();
+
+        $type = 'refund';
+        $title = 'Hoàn tiền';
+        $status = 'success';
+        $ins = $db->prepare("
+          INSERT INTO wallet_transactions (user_id, type, title, description, amount, balance_after, status, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+        ");
+        $ins->bind_param("isssdds", $userId, $type, $title, $description, $amount, $newBalance, $status);
+        $ins->execute();
+        $ins->close();
+
+        $db->commit();
+        return ['ok' => true, 'balance' => $newBalance, 'message' => 'Hoàn tiền vào ví thành công.'];
+      }
+
+      if ($db instanceof PDO) {
+        $db->beginTransaction();
+
+        $u = $db->prepare("UPDATE user_wallets SET balance = balance + :amt WHERE user_id = :uid");
+        $u->execute([':amt' => $amount, ':uid' => $userId]);
+
+        $q = $db->prepare("SELECT balance FROM user_wallets WHERE user_id = :uid LIMIT 1");
+        $q->execute([':uid' => $userId]);
+        $newBalance = (float) $q->fetchColumn();
+
+        $ins = $db->prepare("
+          INSERT INTO wallet_transactions (user_id, type, title, description, amount, balance_after, status, created_at)
+          VALUES (:uid, 'refund', 'Hoàn tiền', :desc, :amt, :bal, 'success', NOW())
+        ");
+        $ins->execute([
+          ':uid'  => $userId,
+          ':desc' => $description,
+          ':amt'  => $amount,
+          ':bal'  => $newBalance,
+        ]);
+
+        $db->commit();
+        return ['ok' => true, 'balance' => $newBalance, 'message' => 'Hoàn tiền vào ví thành công.'];
+      }
+    } catch (\Throwable $e) {
+      if ($db instanceof mysqli) { @$db->rollback(); }
+      if ($db instanceof PDO && $db->inTransaction()) { @$db->rollBack(); }
+    }
+
+    return ['ok' => false, 'message' => 'Lỗi khi hoàn tiền vào ví.'];
+  }
+
   public function ensureWallet(int $userId): float {
     if ($userId <= 0) {
       return 0.0;
