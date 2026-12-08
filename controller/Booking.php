@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../model/TourModel.php';
 require_once __DIR__ . '/../model/WalletModel.php';
+require_once __DIR__ . '/../model/BookingModel.php';
 if (is_file(__DIR__ . '/../model/NotificationModel.php')) {
   require_once __DIR__ . '/../model/NotificationModel.php';
 }
@@ -90,16 +91,16 @@ class Booking {
     };
   }
 
-  private function saveBookingToDatabase(array $bookingData): bool {
+  private function saveBookingToDatabase(array $bookingData): int {
     $userId = (int) ($bookingData['user_id'] ?? 0);
     $tourId = (int) ($bookingData['tour_id'] ?? 0);
     if ($userId <= 0 || $tourId <= 0) {
-      return false;
+      return 0;
     }
 
     $db = $this->getDbConnection();
     if ($db === null) {
-      return false;
+      return 0;
     }
 
     $bookingCode    = (string) $bookingData['booking_code'];
@@ -124,7 +125,7 @@ class Booking {
         ";
         $stmt = $db->prepare($sql);
         if (!$stmt) {
-          return false;
+          return 0;
         }
         $stmt->bind_param(
           "siisiddsssss",
@@ -142,8 +143,9 @@ class Booking {
           $note
         );
         $ok = $stmt->execute();
+        $insertId = $ok ? (int) $db->insert_id : 0;
         $stmt->close();
-        return (bool) $ok;
+        return $insertId;
       }
 
       if ($db instanceof PDO) {
@@ -159,7 +161,7 @@ class Booking {
           )
         ";
         $stmt = $db->prepare($sql);
-        return $stmt->execute([
+        $ok = $stmt->execute([
           ':booking_code'    => $bookingCode,
           ':user_id'         => $userId,
           ':tour_id'         => $tourId,
@@ -173,12 +175,13 @@ class Booking {
           ':duration_label'  => $durationLabel,
           ':note'            => $note,
         ]);
+        return $ok ? (int) $db->lastInsertId() : 0;
       }
     } catch (\Throwable $e) {
-      return false;
+      return 0;
     }
 
-    return false;
+    return 0;
   }
 
   public function checkout() {
@@ -198,7 +201,12 @@ class Booking {
     $unitPrice = is_numeric($tour['price'] ?? null) ? (float) $tour['price'] : 3500000.0;
     $tourTitle = (string) ($tour['title'] ?? $tour['name'] ?? 'Tour du lịch');
     $destLabel = (string) ($tour['destination'] ?? $tour['region'] ?? 'Việt Nam');
-    $durationLabel = (string) ($tour['duration'] ?? '3 ngày 2 đêm');
+    $defaultTourDuration = (string) ($tour['duration'] ?? '3 ngày 2 đêm');
+
+    $sessionDurationKey = 'dt_custom_duration_' . $tourId;
+    if (isset($_REQUEST['custom_duration']) && trim((string) $_REQUEST['custom_duration']) !== '') {
+      $_SESSION[$sessionDurationKey] = trim((string) $_REQUEST['custom_duration']);
+    }
 
     $step = (int) ($_REQUEST['step'] ?? 1);
     if (!in_array($step, [1, 2, 3], true)) {
@@ -213,6 +221,15 @@ class Booking {
     if ($departureDate === '') {
       $departureDate = $defaultDate;
     }
+
+    $durationLabel = trim((string) (
+      $_REQUEST['custom_duration']
+      ?? ($_SESSION[$sessionDurationKey] ?? '')
+    ));
+    if ($durationLabel === '') {
+      $durationLabel = $defaultTourDuration;
+    }
+    $customDuration = $durationLabel;
 
     $adults = max(1, (int) ($_REQUEST['adults'] ?? $_SESSION['last_booking']['adults'] ?? 1));
     $children = max(0, (int) ($_REQUEST['children'] ?? $_SESSION['last_booking']['children'] ?? 0));
@@ -273,18 +290,30 @@ class Booking {
               'created_at'        => date('Y-m-d H:i:s'),
             ];
 
-            $saved = $this->saveBookingToDatabase($record);
-            if ($saved && class_exists('NotificationModel')) {
-              $notifModel = new NotificationModel();
-              $departVi = strtotime($departureDate) ? date('d/m/Y', strtotime($departureDate)) : $departureDate;
-              $notifModel->addNotification(
-                $userId,
-                'booking',
-                'Đơn đặt tour ' . $bookingCode . ' đã được xác nhận',
-                'Tour "' . $tourTitle . '" khởi hành ngày ' . $departVi . ' đã thanh toán ' . number_format($totalPrice, 0, ',', '.') . 'đ.',
-                'check',
-                'index.php?controller=User&action=index&tab=orders'
-              );
+            $newBookingId = $this->saveBookingToDatabase($record);
+            if ($newBookingId > 0) {
+              $record['id'] = $newBookingId;
+
+              $bookingModel = new BookingModel();
+              if (method_exists($bookingModel, 'sendBookingConfirmationEmailByBookingId')) {
+                $mailRes = $bookingModel->sendBookingConfirmationEmailByBookingId($newBookingId, $userId);
+                if (empty($mailRes['ok'])) {
+                  error_log('Booking confirmation email failed for #' . $newBookingId . ': ' . ($mailRes['error'] ?? 'unknown'));
+                }
+              }
+
+              if (class_exists('NotificationModel')) {
+                $notifModel = new NotificationModel();
+                $departVi = strtotime($departureDate) ? date('d/m/Y', strtotime($departureDate)) : $departureDate;
+                $notifModel->addNotification(
+                  $userId,
+                  'booking',
+                  'Đơn đặt tour ' . $bookingCode . ' đã được xác nhận',
+                  'Tour "' . $tourTitle . '" (' . $durationLabel . ') khởi hành ngày ' . $departVi . ' đã thanh toán ' . number_format($totalPrice, 0, ',', '.') . 'đ.',
+                  'check',
+                  'index.php?controller=User&action=index&tab=orders'
+                );
+              }
             }
 
             $_SESSION['last_booking'] = $record;
@@ -295,6 +324,8 @@ class Booking {
       }
     } elseif ($step === 3 && is_array($completedBooking) && (int) ($completedBooking['tour_id'] ?? 0) === $tourId) {
       $departureDate = (string) ($completedBooking['departure_date'] ?? $departureDate);
+      $durationLabel = (string) ($completedBooking['duration_label'] ?? $durationLabel);
+      $customDuration = $durationLabel;
       $adults = (int) ($completedBooking['adults'] ?? $adults);
       $children = (int) ($completedBooking['children'] ?? $children);
       $infants = (int) ($completedBooking['infants'] ?? $infants);
@@ -307,5 +338,74 @@ class Booking {
 
   public function index() {
     $this->checkout();
+  }
+
+  public function monthAvailability() {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $tourId = (int) ($_GET['tour_id'] ?? 0);
+    $year   = (int) ($_GET['year'] ?? date('Y'));
+    $month  = (int) ($_GET['month'] ?? date('m'));
+
+    if ($tourId <= 0) {
+      echo json_encode(['ok' => false, 'unavailable_dates' => []]);
+      return;
+    }
+
+    require_once 'model/TourModel.php';
+    $tourModel = new TourModel();
+    $avail = $tourModel->getMonthAvailability($tourId, $year, $month);
+
+    echo json_encode([
+      'ok'                => true,
+      'tour_id'           => $tourId,
+      'year'              => $avail['year'],
+      'month'             => $avail['month'],
+      'days_in_month'     => $avail['days_in_month'],
+      'unavailable_count' => $avail['unavailable_count'],
+      'unavailable_days'  => $avail['unavailable_days'],
+      'unavailable_dates' => $avail['unavailable_dates'],
+    ]);
+  }
+
+  public function updateSchedule() {
+    $this->ensureSession();
+
+    $userId = (int) ($_SESSION['user']['id'] ?? $_SESSION['user_id'] ?? 0);
+    if ($userId <= 0) {
+      header('Location: index.php?controller=Auth&action=login');
+      exit;
+    }
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+      $bookingId     = (int) ($_POST['booking_id'] ?? 0);
+      $departureDate = trim((string) ($_POST['departure_date'] ?? ''));
+      $guests        = max(1, (int) ($_POST['guests'] ?? 1));
+      $durationLabel = trim((string) ($_POST['duration_label'] ?? ''));
+
+      if ($departureDate === '' || !strtotime($departureDate)) {
+        $departureDate = date('Y-m-d', strtotime('+7 days'));
+      } else {
+        $departureDate = date('Y-m-d', strtotime($departureDate));
+      }
+
+      if (class_exists('BookingModel')) {
+        $bookingModel = new BookingModel();
+        if (method_exists($bookingModel, 'updateBookingSchedule')) {
+          $res = $bookingModel->updateBookingSchedule(
+            $bookingId,
+            $userId,
+            $departureDate,
+            $guests,
+            $durationLabel
+          );
+          $_SESSION['order_flash_success'] = $res['ok'] ? $res['message'] : '';
+          $_SESSION['order_flash_error']   = !$res['ok'] ? $res['message'] : '';
+        }
+      }
+    }
+
+    header('Location: index.php?controller=User&action=index&tab=orders');
+    exit;
   }
 }

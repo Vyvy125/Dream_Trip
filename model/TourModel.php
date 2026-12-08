@@ -167,4 +167,94 @@ class TourModel extends MasterModel {
     $result = array_column($scored, 'tour');
     return $limit > 0 ? array_slice($result, 0, $limit) : $result;
   }
+
+  /**
+   * Mỗi tháng random số ngày không có lịch và random danh sách các ngày cụ thể đó.
+   * Ví dụ: tháng 30 ngày -> random ra 10 ngày không có lịch -> trả về đúng 10 ngày đó.
+   */
+  public function getMonthAvailability(int $tourId, int $year, int $month): array {
+    $tourId = max(1, $tourId);
+    $year   = max(2020, min(2100, $year));
+    $month  = max(1, min(12, $month));
+
+    $daysInMonth = (int) cal_days_in_month(CAL_GREGORIAN, $month, $year);
+
+    $seed = crc32("dreamtrip_tour_{$tourId}_{$year}_{$month}");
+    mt_srand($seed);
+
+    $maxBlocked = max(2, (int) floor($daysInMonth * 0.45));
+    $minBlocked = min(1, $maxBlocked);
+    $unavailableCount = mt_rand($minBlocked, $maxBlocked);
+
+    $allDays = range(1, $daysInMonth);
+    shuffle($allDays);
+    $unavailableDays = array_slice($allDays, 0, $unavailableCount);
+    sort($unavailableDays, SORT_NUMERIC);
+
+    $unavailableSet = array_flip($unavailableDays);
+    $availableDays = [];
+    $unavailableDates = [];
+
+    foreach ($unavailableDays as $d) {
+      $unavailableDates[] = sprintf('%04d-%02d-%02d', $year, $month, $d);
+    }
+    for ($d = 1; $d <= $daysInMonth; $d++) {
+      if (!isset($unavailableSet[$d])) {
+        $availableDays[] = $d;
+      }
+    }
+
+    mt_srand();
+
+    return [
+      'year'              => $year,
+      'month'             => $month,
+      'days_in_month'     => $daysInMonth,
+      'unavailable_count' => $unavailableCount,
+      'unavailable_days'  => $unavailableDays,
+      'available_days'    => $availableDays,
+      'unavailable_dates' => $unavailableDates,
+    ];
+  }
+
+  public function checkDateAvailability(int $tourId, string $dateStr): array {
+    $ts = strtotime($dateStr);
+    if ($ts === false) {
+      return ['ok' => false, 'reason' => 'invalid_date', 'message' => 'Ngày khởi hành không hợp lệ.'];
+    }
+
+    $normDate = date('Y-m-d', $ts);
+    if ($normDate < date('Y-m-d')) {
+      return ['ok' => false, 'reason' => 'past_date', 'message' => 'Không thể chọn ngày khởi hành trong quá khứ.'];
+    }
+
+    $y = (int) date('Y', $ts);
+    $m = (int) date('m', $ts);
+    $avail = $this->getMonthAvailability($tourId, $y, $m);
+
+    if (in_array($normDate, $avail['unavailable_dates'], true)) {
+      $listStr = implode(', ', $avail['unavailable_days']);
+      return [
+        'ok'           => false,
+        'reason'       => 'no_slot',
+        'message'      => "Thông báo hết chỗ: Ngày {$normDate} nằm trong {$avail['unavailable_count']} ngày không có lịch của tháng {$m}/{$y} (các ngày không có lịch: {$listStr}). Vui lòng chọn ngày khác.",
+        'availability' => $avail,
+      ];
+    }
+
+    return [
+      'ok'           => true,
+      'date'         => $normDate,
+      'availability' => $avail,
+    ];
+  }
+
+  public function calculateReschedulePrice(float $unitBasePrice, int $guests, string $newDateStr): float {
+    $guests = max(1, $guests);
+    $ts = strtotime($newDateStr) ?: time();
+    $dow = (int) date('N', $ts); // 6 = Thứ 7, 7 = Chủ nhật
+    $multiplier = ($dow >= 6) ? 1.1 : 1.0;
+
+    return round($unitBasePrice * $guests * $multiplier, 0);
+  }
 }

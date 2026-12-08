@@ -3,6 +3,9 @@ if (session_status() === PHP_SESSION_NONE) {
   session_start();
 }
 
+require_once 'model/TourModel.php';
+$checkoutTourModel = new TourModel();
+
 $checkoutCssFile = __DIR__ . '/../../public/css/checkout-index.css';
 if (is_file($checkoutCssFile)) {
   $checkoutCssHref = 'public/css/checkout-index.css?v=' . filemtime($checkoutCssFile);
@@ -48,6 +51,25 @@ $children = max(0, (int) ($children ?? 0));
 $infants = max(0, (int) ($infants ?? 0));
 $paymentMethod = (string) ($paymentMethod ?? 'online');
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['custom_duration']) && trim((string) $_POST['custom_duration']) !== '') {
+  $_SESSION['checkout_custom_duration'][$tourId] = trim((string) $_POST['custom_duration']);
+}
+$selectedDuration = (string) (
+  $customDuration
+  ?? $_POST['custom_duration']
+  ?? ($_SESSION['checkout_custom_duration'][$tourId] ?? $duration)
+);
+if (trim($selectedDuration) === '') {
+  $selectedDuration = $duration;
+}
+
+$initTs = strtotime($departureDate) ?: time();
+$initAvail = $checkoutTourModel->getMonthAvailability(
+  max(1, $tourId),
+  (int) date('Y', $initTs),
+  (int) date('m', $initTs)
+);
+
 // Chỉ áp dụng ưu đãi trẻ em khi người dùng bấm vào nút ở Ảnh 1 ($_SESSION['kids_promo'])
 $hasKidsPromo = (bool) ($hasKidsPromo ?? (!empty($_SESSION['kids_promo'])));
 $promoCode = (string) ($promoCode ?? ($hasKidsPromo ? ($_SESSION['kids_promo_code'] ?? 'KID20') : ''));
@@ -70,6 +92,27 @@ $formatViDate = function (string $ymd): string {
   return $dayLabel . ', ' . date('d/m/Y', $ts);
 };
 ?>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<style>
+  /* Hiện ngày hết lịch nhưng làm mờ, gạch ngang nhẹ và không bấm chọn được */
+  .flatpickr-day.flatpickr-disabled,
+  .flatpickr-day.flatpickr-disabled:hover {
+    visibility: visible !important;
+    opacity: 0.32 !important;
+    color: #94a3b8 !important;
+    text-decoration: line-through !important;
+    background: #f1f5f9 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+  }
+  .dt-checkout-avail-note {
+    display: block;
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: #64748b;
+  }
+</style>
 
 <section class="dt-checkout-page">
   <div class="dt-checkout-hero" style="background-image: url('<?= htmlspecialchars($heroBg) ?>');">
@@ -123,7 +166,7 @@ $formatViDate = function (string $ymd): string {
               <div class="dt-tour-mini-specs">
                 <div>
                   <i class="fa-regular fa-calendar"></i>
-                  <span>Thời gian</span>
+                  <span>Thời gian (Tham Khảo)</span>
                   <strong><?= htmlspecialchars($duration) ?></strong>
                 </div>
                 <div>
@@ -157,14 +200,56 @@ $formatViDate = function (string $ymd): string {
                 <span>Chọn ngày khởi hành</span>
               </label>
               <input
-                type="date"
+                type="text"
                 id="dtDepartureDate"
                 name="departure_date"
                 class="dt-date-input"
+                data-tour-id="<?= max(1, $tourId) ?>"
+                data-init-disabled="<?= htmlspecialchars(json_encode($initAvail['unavailable_dates'])) ?>"
                 value="<?= htmlspecialchars($departureDate) ?>"
-                min="<?= date('Y-m-d') ?>"
+                readonly
                 required
               >
+            </div>
+
+            <div class="dt-field-group">
+              <label for="dtCustomDuration" class="dt-field-label">
+                <i class="fa-regular fa-clock"></i>
+                <span>Tự chọn thời gian</span>
+              </label>
+              <input
+                type="text"
+                id="dtCustomDuration"
+                name="custom_duration"
+                class="dt-date-input"
+                value="<?= htmlspecialchars($selectedDuration) ?>"
+                placeholder="VD: <?= htmlspecialchars($duration) ?> hoặc tự nhập..."
+                required
+              >
+              <div id="dtDurationChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+                <?php
+                  $presetDurations = array_values(array_unique([
+                    $duration,
+                    '1 ngày',
+                    '2 ngày 1 đêm',
+                    '3 ngày 2 đêm',
+                    '4 ngày 3 đêm',
+                    '5 ngày 4 đêm',
+                    '6 ngày 5 đêm',
+                    '7 ngày 6 đêm',
+                  ]));
+                  foreach ($presetDurations as $preset):
+                ?>
+                  <button
+                    type="button"
+                    class="js-duration-chip"
+                    data-val="<?= htmlspecialchars($preset) ?>"
+                    style="padding:4px 10px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:12px;cursor:pointer;"
+                  >
+                    <?= htmlspecialchars($preset) ?>
+                  </button>
+                <?php endforeach; ?>
+              </div>
             </div>
 
             <div class="dt-field-group">
@@ -253,6 +338,7 @@ $formatViDate = function (string $ymd): string {
         <input type="hidden" name="tour_id" value="<?= $tourId ?>">
         <input type="hidden" name="checkout_action" value="complete_payment">
         <input type="hidden" name="departure_date" value="<?= htmlspecialchars($departureDate) ?>">
+        <input type="hidden" name="custom_duration" value="<?= htmlspecialchars($selectedDuration) ?>">
         <input type="hidden" name="adults" value="<?= $adults ?>">
         <input type="hidden" name="children" value="<?= $children ?>">
         <input type="hidden" name="infants" value="<?= $infants ?>">
@@ -281,7 +367,7 @@ $formatViDate = function (string $ymd): string {
                 <div class="dt-tour-meta-line">
                   <span><i class="fa-solid fa-star"></i> <strong><?= $rating ?>/5</strong> (<?= $reviewsCount ?> đánh giá)</span>
                 </div>
-                <p><i class="fa-regular fa-calendar"></i> <?= htmlspecialchars($duration) ?></p>
+                <p><i class="fa-regular fa-calendar"></i> <?= htmlspecialchars($selectedDuration) ?></p>
                 <p><i class="fa-solid fa-plane-departure"></i> Khởi hành: <?= htmlspecialchars($departureLoc) ?></p>
               </div>
             </div>
@@ -304,8 +390,13 @@ $formatViDate = function (string $ymd): string {
             </div>
 
             <div class="dt-info-kv">
+              <span><i class="fa-regular fa-clock"></i> Thời gian đã chọn</span>
+              <strong><?= htmlspecialchars($selectedDuration) ?></strong>
+            </div>
+
+            <div class="dt-info-kv">
               <span><i class="fa-solid fa-users"></i> Số lượng khách</span>
-              <strong>Người lớn: <?= $adults ?>   Trẻ em: <?= $children ?>   Em bé: <?= $infants ?></strong>
+              <strong>Người lớn: <?= $adults ?>   Trẻ em: <?= $children ?>   Em bé: <?= $infants ?></strong>
             </div>
 
             <?php if ($hasKidsPromo && $children > 0 && $kidsDiscountAmount > 0): ?>
@@ -333,14 +424,14 @@ $formatViDate = function (string $ymd): string {
                 <input type="radio" name="payment_method" value="bank" <?= $paymentMethod === 'bank' ? 'checked' : '' ?>>
                 <i class="fa-solid fa-building-columns"></i>
                 <span>Chuyển khoản ngân hàng</span>
-                <small> </small>
+                <small> </small>
               </label>
 
               <label class="dt-method-item <?= $paymentMethod === 'cash' ? 'is-selected' : '' ?>">
                 <input type="radio" name="payment_method" value="cash" <?= $paymentMethod === 'cash' ? 'checked' : '' ?>>
                 <i class="fa-solid fa-hand-holding-dollar"></i>
                 <span>Thanh toán khi nhận tour</span>
-                <small> </small>
+                <small> </small>
               </label>
             </div>
 
@@ -391,6 +482,10 @@ $formatViDate = function (string $ymd): string {
             <strong><?= htmlspecialchars($formatViDate($departureDate)) ?></strong>
           </div>
           <div class="dt-success-col">
+            <small><i class="fa-regular fa-clock"></i> Thời gian</small>
+            <strong><?= htmlspecialchars($selectedDuration) ?></strong>
+          </div>
+          <div class="dt-success-col">
             <small><i class="fa-solid fa-wallet"></i> Tổng tiền</small>
             <strong class="is-highlight"><?= number_format($totalPrice, 0, ',', '.') . 'đ' ?></strong>
           </div>
@@ -401,7 +496,7 @@ $formatViDate = function (string $ymd): string {
             <i class="fa-solid fa-house"></i>
             <span>Về trang chủ</span>
           </a>
-          <a href="index.php?controller=Schedule&action=index" class="dt-secondary-btn">
+          <a href="index.php?controller=User&action=index&tab=orders" class="dt-secondary-btn">
             <i class="fa-solid fa-list-check"></i>
             <span>Xem đơn đặt tour của tôi</span>
           </a>
@@ -411,6 +506,7 @@ $formatViDate = function (string $ymd): string {
   </div>
 </section>
 
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
 (() => {
   const unitPrice = <?= json_encode($unitPrice) ?>;
@@ -470,6 +566,34 @@ $formatViDate = function (string $ymd): string {
     });
   });
 
+  // Chọn nhanh thời gian gợi ý hoặc tự nhập vào #dtCustomDuration
+  const durInput = document.getElementById('dtCustomDuration');
+  const durChips = document.querySelectorAll('.js-duration-chip');
+
+  function syncDurationChips() {
+    if (!durInput || !durChips.length) return;
+    const cur = durInput.value.trim();
+    durChips.forEach((chip) => {
+      const active = (chip.dataset.val || '') === cur;
+      chip.style.background = active ? '#2563eb' : '#f8fafc';
+      chip.style.color = active ? '#ffffff' : '#334155';
+      chip.style.borderColor = active ? '#2563eb' : '#cbd5e1';
+    });
+  }
+
+  durChips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      if (!durInput) return;
+      durInput.value = chip.dataset.val || '';
+      syncDurationChips();
+    });
+  });
+
+  if (durInput) {
+    durInput.addEventListener('input', syncDurationChips);
+    syncDurationChips();
+  }
+
   document.querySelectorAll('.dt-method-item input[type="radio"]').forEach((radio) => {
     radio.addEventListener('change', () => {
       document.querySelectorAll('.dt-method-item').forEach((item) => item.classList.remove('is-selected'));
@@ -477,5 +601,48 @@ $formatViDate = function (string $ymd): string {
       if (parent) parent.classList.add('is-selected');
     });
   });
+
+  const dateInput = document.getElementById('dtDepartureDate');
+  const noteEl = document.getElementById('dtCheckoutAvailNote');
+  if (dateInput && typeof flatpickr !== 'undefined') {
+    const tourId = parseInt(dateInput.dataset.tourId || '0', 10);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const cache = {};
+    let initDisabled = [];
+    try {
+      initDisabled = JSON.parse(dateInput.dataset.initDisabled || '[]');
+    } catch (e) {
+      initDisabled = [];
+    }
+
+    async function fetchMonth(y, m) {
+      const key = `${tourId}_${y}_${m}`;
+      if (cache[key]) return cache[key];
+      const res = await fetch(`index.php?controller=Booking&action=monthAvailability&tour_id=${tourId}&year=${y}&month=${m}`);
+      const data = await res.json();
+      cache[key] = data;
+      return data;
+    }
+
+    async function syncMonth(instance) {
+      const y = instance.currentYear;
+      const m = instance.currentMonth + 1;
+      const info = await fetchMonth(y, m);
+      if (info && info.ok) {
+        instance.set('disable', info.unavailable_dates || []);
+        if (noteEl) {
+          noteEl.innerHTML = `Tháng ${info.month}/${info.year} (${info.days_in_month} ngày): làm mờ (không chọn được) <strong>${info.unavailable_count}</strong> ngày hết lịch (ngày ${(info.unavailable_days || []).join(', ')}).`;
+        }
+      }
+    }
+
+    flatpickr(dateInput, {
+      dateFormat: 'Y-m-d',
+      minDate: todayStr,
+      disable: initDisabled,
+      onMonthChange: function (d, s, inst) { syncMonth(inst); },
+      onYearChange: function (d, s, inst) { syncMonth(inst); }
+    });
+  }
 })();
 </script>

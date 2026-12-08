@@ -342,4 +342,11 @@ class WalletModel extends WalletBaseModel {
 
     return ['ok' => false, 'message' => 'Lỗi xử lý thanh toán ví.'];
   }
+
+  public function refundDifference(int $userId, float $amount, string $description): array {
+    if ($userId <= 0 || $amount <= 0) {
+      return ['ok' => false, 'message' => 'Số tiền hoàn chênh lệch không hợp lệ.'];
+    }
+    return $this->refundBooking($userId, $amount, $description);
+  }
 }

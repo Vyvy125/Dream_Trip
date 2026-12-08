@@ -443,6 +443,49 @@ $buildNotifUrl = static function (array $extra = []) use ($notifCategory): strin
             <?php endforeach; ?>
           </div>
 
+          <?php if (!empty($reschedulePreview)): ?>
+            <?php
+              $pOld     = (float) ($reschedulePreview['old_price'] ?? 0);
+              $pNew     = (float) ($reschedulePreview['new_price'] ?? 0);
+              $pDiff    = (float) ($reschedulePreview['diff'] ?? 0);
+              $pDurText = trim((string) ($reschedulePreview['new_duration_label'] ?? $reschedulePreview['duration_label'] ?? ''));
+            ?>
+            <div class="user-card" style="margin-bottom:16px;border:1px solid #2563eb;background:#eff6ff;">
+              <h3 style="margin:0 0 8px;">Xác nhận thay đổi lịch trình — Đơn <?= htmlspecialchars((string) $reschedulePreview['booking_code']) ?></h3>
+              <p style="margin:4px 0;">Tour: <strong><?= htmlspecialchars((string) $reschedulePreview['tour_title']) ?></strong> (<?= (int) $reschedulePreview['guests'] ?> khách)</p>
+              <p style="margin:4px 0;">Ngày khởi hành: <strong><?= htmlspecialchars((string) $reschedulePreview['old_date']) ?></strong> → <strong><?= htmlspecialchars((string) $reschedulePreview['new_date']) ?></strong></p>
+              <?php if ($pDurText !== ''): ?>
+                <p style="margin:4px 0;">Thời gian đi: <strong><?= htmlspecialchars($pDurText) ?></strong></p>
+              <?php endif; ?>
+              <p style="margin:8px 0;">
+                Giá cũ: <strong><?= number_format($pOld, 0, ',', '.') . 'đ' ?></strong> |
+                Giá mới: <strong style="color:#2563eb;"><?= number_format($pNew, 0, ',', '.') . 'đ' ?></strong>
+              </p>
+              <p style="margin:4px 0 12px;">
+                <?php if ($pDiff > 0): ?>
+                  Chênh lệch: <strong style="color:#dc2626;">Giá tăng +<?= number_format($pDiff, 0, ',', '.') . 'đ' ?></strong> (Thanh toán thêm)
+                <?php elseif ($pDiff < 0): ?>
+                  Chênh lệch: <strong style="color:#047857;">Giá giảm -<?= number_format(abs($pDiff), 0, ',', '.') . 'đ' ?></strong> (Hoàn tiền vào ví)
+                <?php else: ?>
+                  Chênh lệch: <strong>Không đổi</strong> (Xác nhận cập nhật)
+                <?php endif; ?>
+              </p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <form method="POST" action="<?= htmlspecialchars($buildUserOrderUrl()) ?>" style="margin:0;">
+                  <input type="hidden" name="form_action" value="confirm_reschedule">
+                  <input type="hidden" name="booking_id" value="<?= (int) $reschedulePreview['booking_id'] ?>">
+                  <input type="hidden" name="new_departure_date" value="<?= htmlspecialchars((string) $reschedulePreview['new_date']) ?>">
+                  <input type="hidden" name="new_adults" value="<?= (int) ($reschedulePreview['adults'] ?? 1) ?>">
+                  <input type="hidden" name="new_children" value="<?= (int) ($reschedulePreview['children'] ?? 0) ?>">
+                  <input type="hidden" name="new_infants" value="<?= (int) ($reschedulePreview['infants'] ?? 0) ?>">
+                  <input type="hidden" name="new_duration_label" value="<?= htmlspecialchars((string) ($reschedulePreview['new_duration_label'] ?? $reschedulePreview['duration_label'] ?? '')) ?>">
+                  <button type="submit" class="user-empty-box__cta" style="border:none;cursor:pointer;">Xác nhận thay đổi</button>
+                </form>
+                <a href="<?= htmlspecialchars($buildUserOrderUrl()) ?>" class="user-order-card__btn">Hủy thay đổi</a>
+              </div>
+            </div>
+          <?php endif; ?>
+
           <?php if (empty($userBookingsList)): ?>
             <div class="user-empty-box">
               <i class="fa-regular fa-calendar-xmark user-empty-box__icon"></i>
@@ -456,8 +499,10 @@ $buildNotifUrl = static function (array $extra = []) use ($notifCategory): strin
             <div class="user-orders-list">
               <?php foreach ($userBookingsList as $idx => $ord): ?>
                 <?php
-                  $ordStatus = (string) ($ord['status'] ?? 'pending');
-                  $imgSrc    = $resolveTourImg($ord['tour_image'] ?? '');
+                  $ordId      = (int) ($ord['id'] ?? 0);
+                  $tourId     = (int) ($ord['tour_id'] ?? 0);
+                  $ordStatus  = (string) ($ord['status'] ?? 'pending');
+                  $imgSrc     = $resolveTourImg($ord['tour_image'] ?? '');
                   $statusClass = match ($ordStatus) {
                     'paid'      => 'user-order-badge--paid',
                     'cancelled' => 'user-order-badge--cancelled',
@@ -471,14 +516,26 @@ $buildNotifUrl = static function (array $extra = []) use ($notifCategory): strin
 
                   $departStr  = $formatDateVi($ord['departure_date'] ?? null, 'd/m/Y');
                   $bookedStr  = $formatDateVi($ord['booked_at'] ?? null, 'd/m/Y - H:i');
-                  $guests     = (int) ($ord['guests'] ?? 1);
+                  $guests     = max(1, (int) ($ord['guests'] ?? 1));
                   $duration   = (string) ($ord['duration_label'] ?: ($ord['tour_duration'] ?? '3 ngày 2 đêm'));
                   $destLabel  = (string) ($ord['destination_label'] ?: ($ord['tour_region'] ?? 'Việt Nam'));
                   $totalFmt   = number_format((float) ($ord['total_price'] ?? 0), 0, ',', '.') . 'đ';
                   $payMethod  = (string) ($ord['payment_method'] ?? 'Ví DREAMTRIP');
                   $payText    = ($ordStatus === 'paid' ? 'Đã thanh toán (' : 'Chờ thanh toán (') . $payMethod . ')';
-                  $codeText   = (string) ($ord['booking_code'] ?? ('#DT' . str_pad((string) ($ord['id'] ?? 0), 5, '0', STR_PAD_LEFT)));
+                  $codeText   = (string) ($ord['booking_code'] ?? ('#DT' . str_pad((string) $ordId, 5, '0', STR_PAD_LEFT)));
                   $isExpanded = ($idx === 0);
+
+                  $previewMatchId = (int) ($reschedulePreview['booking_id'] ?? 0);
+                  $openPanelByDefault = ($previewMatchId === $ordId);
+                  $panelDateVal   = $openPanelByDefault
+                    ? (string) ($reschedulePreview['new_date'] ?? ($ord['departure_date'] ?? ''))
+                    : (string) ($ord['departure_date'] ?? '');
+                  $panelGuestsVal = $openPanelByDefault
+                    ? max(1, (int) ($reschedulePreview['guests'] ?? $guests))
+                    : $guests;
+                  $panelDurVal    = $openPanelByDefault
+                    ? (string) ($reschedulePreview['new_duration_label'] ?? $reschedulePreview['duration_label'] ?? $duration)
+                    : $duration;
                 ?>
                 <article class="user-order-card">
                   <div class="user-order-card__top">
@@ -512,7 +569,7 @@ $buildNotifUrl = static function (array $extra = []) use ($notifCategory): strin
                       </div>
 
                       <a
-                        href="index.php?controller=Tour&action=detail&id=<?= (int) ($ord['tour_id'] ?? 0) ?>"
+                        href="index.php?controller=Tour&action=detail&id=<?= $tourId ?>"
                         class="user-order-card__btn"
                       >
                         <span>Xem chi tiết</span>
@@ -541,6 +598,228 @@ $buildNotifUrl = static function (array $extra = []) use ($notifCategory): strin
                       </div>
                     </div>
                   <?php endif; ?>
+                  <?php if ($ordStatus !== 'cancelled'): ?>
+                    <?php
+                      $schedModel = $tourModel ?? new TourModel();
+                      $curDepTs   = !empty($ord['departure_date']) ? strtotime((string) $ord['departure_date']) : time();
+                      $initYear   = (int) date('Y', $curDepTs ?: time());
+                      $initMonth  = (int) date('m', $curDepTs ?: time());
+                      $mAvail     = $schedModel->getMonthAvailability($tourId, $initYear, $initMonth);
+
+                      // Tách người lớn / trẻ nhỏ / em bé từ note nếu có, mặc định người lớn = guests
+                      $initAdults   = max(1, (int) ($ord['guests'] ?? 1));
+                      $initChildren = 0;
+                      $initInfants  = 0;
+                      $rawNote      = (string) ($ord['note'] ?? '');
+                      if (preg_match('/Người lớn:\s*(\d+)/iu', $rawNote, $mA)) {
+                        $initAdults = max(1, (int) $mA[1]);
+                      }
+                      if (preg_match('/Trẻ em:\s*(\d+)/iu', $rawNote, $mC)) {
+                        $initChildren = max(0, (int) $mC[1]);
+                      }
+                      if (preg_match('/Em bé:\s*(\d+)/iu', $rawNote, $mI)) {
+                        $initInfants = max(0, (int) $mI[1]);
+                      }
+
+                      $panelAdults   = $openPanelByDefault ? max(1, (int) ($reschedulePreview['adults'] ?? $initAdults)) : $initAdults;
+                      $panelChildren = $openPanelByDefault ? max(0, (int) ($reschedulePreview['children'] ?? $initChildren)) : $initChildren;
+                      $panelInfants  = $openPanelByDefault ? max(0, (int) ($reschedulePreview['infants'] ?? $initInfants)) : $initInfants;
+
+                      $unitPriceRaw  = (float) ($ord['unit_price'] ?? 0);
+                      if ($unitPriceRaw <= 0) {
+                        $unitPriceRaw = (float) ($ord['tour_price'] ?? 0);
+                      }
+                      if ($unitPriceRaw <= 0) {
+                        $unitPriceRaw = (float) ($ord['total_price'] ?? 0) / max(1, (int) ($ord['guests'] ?? 1));
+                      }
+
+                      $baseDurLabelRaw = (string) (($ord['tour_duration'] ?? '') ?: ($ord['duration_label'] ?? '3 ngày 2 đêm'));
+                      $baseDaysRaw     = preg_match('/(\d+)\s*ngày/iu', $baseDurLabelRaw, $mBaseD) ? max(1, (int) $mBaseD[1]) : 1;
+                      $oldDateRaw      = substr((string) ($ord['departure_date'] ?? ''), 0, 10);
+                      $oldTotalRaw     = (float) ($ord['total_price'] ?? 0);
+
+                      $durationOptions = [
+                        '2 ngày 1 đêm',
+                        '3 ngày 2 đêm',
+                        '4 ngày 3 đêm',
+                        '5 ngày 4 đêm',
+                        '6 ngày 5 đêm',
+                        '7 ngày 6 đêm',
+                      ];
+                      if (!in_array($duration, $durationOptions, true) && trim($duration) !== '') {
+                        array_unshift($durationOptions, $duration);
+                      }
+                    ?>
+                    <div style="margin-top:12px;">
+                      <button
+                        type="button"
+                        class="user-order-card__btn"
+                        onclick="toggleOrderScheduleModal(<?= $ordId ?>)"
+                        style="cursor:pointer;"
+                      >
+                        <i class="fa-regular fa-pen-to-square"></i>
+                        <span>Thay đổi thông tin lịch trình</span>
+                      </button>
+
+                      <div
+                        id="orderSchedulePanel_<?= $ordId ?>"
+                        style="display:<?= $openPanelByDefault ? 'block' : 'none' ?>;margin-top:12px;padding:16px;border:1px solid #bfdbfe;background:#f8fafc;border-radius:10px;"
+                      >
+                        <div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #e2e8f0;font-size:13.5px;color:#1e293b;">
+                          <div style="font-weight:700;margin-bottom:4px;">
+                            Thông tin tour: <?= htmlspecialchars((string) ($ord['tour_title'] ?? 'Tour du lịch')) ?>
+                          </div>
+                          <div style="color:#475569;display:flex;flex-wrap:wrap;gap:14px;">
+                            <span>Điểm đến: <strong><?= htmlspecialchars($destLabel) ?></strong></span>
+                            <span>Khởi hành hiện tại: <strong><?= htmlspecialchars($departStr) ?></strong></span>
+                            <span>Số khách hiện tại: <strong><?= $guests ?> khách</strong></span>
+                            <span>Thời gian hiện tại: <strong><?= htmlspecialchars($duration) ?></strong></span>
+                            <span>Giá hiện tại: <strong><?= htmlspecialchars($totalFmt) ?></strong></span>
+                          </div>
+                        </div>
+
+                        <form method="POST" action="<?= htmlspecialchars($buildUserOrderUrl()) ?>" oninput="updateScheduleGuestSummary(<?= $ordId ?>)">
+                          <input type="hidden" name="form_action" value="preview_reschedule">
+                          <input type="hidden" name="booking_id" value="<?= $ordId ?>">
+
+                          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end;">
+                            <div>
+                              <label style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px;">
+                                Ngày khởi hành mới
+                              </label>
+                              <input
+                                type="text"
+                                id="dateInput_<?= $ordId ?>"
+                                name="new_departure_date"
+                                class="js-tour-reschedule-date"
+                                data-tour-id="<?= $tourId ?>"
+                                data-init-disabled="<?= htmlspecialchars(json_encode($mAvail['unavailable_dates'])) ?>"
+                                value="<?= htmlspecialchars($panelDateVal) ?>"
+                                placeholder="Chọn ngày khởi hành"
+                                readonly
+                                required
+                                style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer;"
+                              >
+                            </div>
+
+                            <div>
+                              <label style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px;">
+                                Thời gian chuyến đi
+                              </label>
+                              <input
+                                type="text"
+                                id="durationInput_<?= $ordId ?>"
+                                name="new_duration_label"
+                                list="durationPresets_<?= $ordId ?>"
+                                value="<?= htmlspecialchars($panelDurVal) ?>"
+                                placeholder="VD: 5 ngày 4 đêm"
+                                required
+                                style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"
+                              >
+                              <datalist id="durationPresets_<?= $ordId ?>">
+                                <?php foreach ($durationOptions as $opt): ?>
+                                  <option value="<?= htmlspecialchars($opt) ?>"></option>
+                                <?php endforeach; ?>
+                              </datalist>
+                            </div>
+
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                              <button type="submit" class="user-order-card__btn" style="cursor:pointer;">
+                                Kiểm tra & đổi lịch
+                              </button>
+                              <button
+                                type="button"
+                                onclick="toggleOrderScheduleModal(<?= $ordId ?>)"
+                                style="padding:8px 12px;border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:8px;cursor:pointer;"
+                              >
+                                Đóng
+                              </button>
+                            </div>
+                          </div>
+
+                          <!-- Gợi ý nhanh các mốc thời gian -->
+                          <div style="margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <span style="font-size:12px;color:#64748b;">Chọn nhanh thời gian:</span>
+                            <?php foreach ($durationOptions as $opt): ?>
+                              <button
+                                type="button"
+                                onclick="setDurationPreset(<?= $ordId ?>, <?= htmlspecialchars(json_encode($opt, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>)"
+                                style="padding:3px 9px;font-size:12px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;"
+                              >
+                                <?= htmlspecialchars($opt) ?>
+                              </button>
+                            <?php endforeach; ?>
+                          </div>
+
+                          <!-- Người lớn / Trẻ nhỏ / Em bé -->
+                          <div style="display:grid;grid-template-columns:repeat(3,minmax(120px,1fr));gap:12px;margin-top:12px;">
+                            <div>
+                              <label style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px;">
+                                Người lớn
+                              </label>
+                              <input
+                                type="number"
+                                id="adultsInput_<?= $ordId ?>"
+                                name="new_adults"
+                                min="1"
+                                max="100"
+                                value="<?= $panelAdults ?>"
+                                required
+                                style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"
+                              >
+                            </div>
+
+                            <div>
+                              <label style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px;">
+                                Trẻ nhỏ
+                              </label>
+                              <input
+                                type="number"
+                                id="childrenInput_<?= $ordId ?>"
+                                name="new_children"
+                                min="0"
+                                max="100"
+                                value="<?= $panelChildren ?>"
+                                style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"
+                              >
+                            </div>
+
+                            <div>
+                              <label style="display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px;">
+                                Em bé (không tăng giá)
+                              </label>
+                              <input
+                                type="number"
+                                id="infantsInput_<?= $ordId ?>"
+                                name="new_infants"
+                                min="0"
+                                max="100"
+                                value="<?= $panelInfants ?>"
+                                style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"
+                              >
+                            </div>
+                          </div>
+
+                          <div
+                            id="guestSummary_<?= $ordId ?>"
+                            data-unit-price="<?= htmlspecialchars((string) $unitPriceRaw) ?>"
+                            data-old-price="<?= htmlspecialchars((string) $oldTotalRaw) ?>"
+                            data-old-date="<?= htmlspecialchars($oldDateRaw) ?>"
+                            data-base-days="<?= (int) $baseDaysRaw ?>"
+                            style="margin-top:10px;padding:8px 12px;border-radius:8px;background:#eff6ff;border:1px solid #dbeafe;font-size:12.5px;color:#1e3a8a;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;"
+                          >
+                            <span>
+                              Tổng khách dự kiến: <strong><?= max(1, (int) $panelAdults + (int) $panelChildren + (int) $panelInfants) ?> khách</strong>
+                              (Người lớn: <?= (int) $panelAdults ?>, Trẻ nhỏ: <?= (int) $panelChildren ?>, Em bé: <?= (int) $panelInfants ?>)
+                            </span>
+                            <span id="livePricePreview_<?= $ordId ?>">
+                              Giá dự kiến: <strong><?= htmlspecialchars($totalFmt) ?></strong>
+                            </span>
+                          </div>
+                        </form>
+                      </div>
+                    </div>
+                  <?php endif; ?>
                 </article>
               <?php endforeach; ?>
             </div>
@@ -559,6 +838,7 @@ $buildNotifUrl = static function (array $extra = []) use ($notifCategory): strin
             </div>
           <?php endif; ?>
         </div>
+
 
       <?php else: ?>
         <!-- Hàng 1: Thông tin cá nhân (Trái) & Thống kê của bạn (Phải) -->
@@ -767,7 +1047,85 @@ $buildNotifUrl = static function (array $extra = []) use ($notifCategory): strin
   </div>
 </section>
 
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<style>
+  /* Hiện ngày hết lịch nhưng làm mờ, gạch ngang nhẹ và không bấm chọn được */
+  .flatpickr-day.flatpickr-disabled,
+  .flatpickr-day.flatpickr-disabled:hover {
+    visibility: visible !important;
+    opacity: 0.32 !important;
+    color: #94a3b8 !important;
+    text-decoration: line-through !important;
+    background: #f1f5f9 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+  }
+  .dt-checkout-avail-note {
+    display: block;
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: #64748b;
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (typeof flatpickr === 'undefined') return;
+
+  const cache = {};
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  async function fetchMonthDisabled(tourId, year, month) {
+    const key = `${tourId}_${year}_${month}`;
+    if (cache[key]) return cache[key];
+    const url = `index.php?controller=User&action=monthAvailability&tour_id=${encodeURIComponent(tourId)}&year=${year}&month=${month}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    cache[key] = data;
+    return data;
+  }
+
+  document.querySelectorAll('.js-tour-reschedule-date').forEach(function (input) {
+    const tourId = parseInt(input.dataset.tourId || '0', 10);
+    let initDisabled = [];
+    try {
+      initDisabled = JSON.parse(input.dataset.initDisabled || '[]');
+    } catch (e) {
+      initDisabled = [];
+    }
+
+    const noteEl = input.closest('form') ? input.closest('form').querySelector('.js-month-avail-note') : null;
+
+    flatpickr(input, {
+      dateFormat: 'Y-m-d',
+      minDate: todayStr,
+      disable: initDisabled,
+      onMonthChange: async function (selectedDates, dateStr, instance) {
+        const y = instance.currentYear;
+        const m = instance.currentMonth + 1;
+        const info = await fetchMonthDisabled(tourId, y, m);
+        if (info && info.ok) {
+          instance.set('disable', info.unavailable_dates || []);
+          if (noteEl) {
+            noteEl.innerHTML = `Tháng ${info.month}/${info.year} (${info.days_in_month} ngày): đã ẩn <strong>${info.unavailable_count}</strong> ngày hết lịch (ngày ${(info.unavailable_days || []).join(', ')}).`;
+          }
+        }
+      },
+      onYearChange: async function (selectedDates, dateStr, instance) {
+        const y = instance.currentYear;
+        const m = instance.currentMonth + 1;
+        const info = await fetchMonthDisabled(tourId, y, m);
+        if (info && info.ok) {
+          instance.set('disable', info.unavailable_dates || []);
+          if (noteEl) {
+            noteEl.innerHTML = `Tháng ${info.month}/${info.year} (${info.days_in_month} ngày): đã ẩn <strong>${info.unavailable_count}</strong> ngày hết lịch (ngày ${(info.unavailable_days || []).join(', ')}).`;
+          }
+        }
+      }
+    });
+  });
+});
+
 document.addEventListener('DOMContentLoaded', () => {
   const toggleBtn = document.getElementById('toggleEditProfileBtn');
   const cancelBtn = document.getElementById('cancelEditProfileBtn');
@@ -818,4 +1176,89 @@ function updateAllLiveTimes() {
 
 updateAllLiveTimes();
 setInterval(updateAllLiveTimes, 1000);
+
+if (typeof window.toggleOrderScheduleModal !== 'function') {
+  window.toggleOrderScheduleModal = function(orderId) {
+    var panel = document.getElementById('orderSchedulePanel_' + orderId);
+    if (!panel) return;
+    var nextOpen = (panel.style.display === 'none' || panel.style.display === '') ? 'block' : 'none';
+    panel.style.display = nextOpen;
+    if (nextOpen === 'block' && typeof window.updateScheduleGuestSummary === 'function') {
+      window.updateScheduleGuestSummary(orderId);
+    }
+  };
+}
+if (typeof window.parseDaysLabel !== 'function') {
+  window.parseDaysLabel = function(str) {
+    if (!str) return 1;
+    var mDay = String(str).match(/(\d+)\s*ngày/i);
+    if (mDay) return Math.max(1, parseInt(mDay[1], 10) || 1);
+    var mNum = String(str).match(/(\d+)/);
+    return mNum ? Math.max(1, parseInt(mNum[1], 10) || 1) : 1;
+  };
+}
+if (typeof window.updateScheduleGuestSummary !== 'function') {
+  window.updateScheduleGuestSummary = function(orderId) {
+    var aEl = document.getElementById('adultsInput_' + orderId);
+    var cEl = document.getElementById('childrenInput_' + orderId);
+    var iEl = document.getElementById('infantsInput_' + orderId);
+    var dEl = document.getElementById('dateInput_' + orderId);
+    var durEl = document.getElementById('durationInput_' + orderId);
+    var out = document.getElementById('guestSummary_' + orderId);
+    var priceOut = document.getElementById('livePricePreview_' + orderId);
+    if (!aEl || !cEl || !iEl || !out) return;
+
+    var a = Math.max(1, parseInt(aEl.value || '1', 10) || 1);
+    var c = Math.max(0, parseInt(cEl.value || '0', 10) || 0);
+    var i = Math.max(0, parseInt(iEl.value || '0', 10) || 0);
+    var totalGuests = a + c + i;
+
+    var unitPrice = parseFloat(out.getAttribute('data-unit-price') || '0') || 0;
+    var oldPrice = parseFloat(out.getAttribute('data-old-price') || '0') || 0;
+    var oldDateStr = out.getAttribute('data-old-date') || '';
+    var baseDays = parseInt(out.getAttribute('data-base-days') || '1', 10) || 1;
+
+    var guestBase = (a * unitPrice) + (c * (unitPrice * 0.7));
+
+    var dateSurcharge = 0;
+    var newDateStr = dEl ? String(dEl.value || '').slice(0, 10) : '';
+    if (oldDateStr && newDateStr) {
+      var tOld = Date.parse(oldDateStr + 'T00:00:00');
+      var tNew = Date.parse(newDateStr + 'T00:00:00');
+      if (!isNaN(tOld) && !isNaN(tNew)) {
+        var dayDiff = Math.round((tNew - tOld) / 86400000);
+        if (dayDiff > 0) {
+          dateSurcharge = Math.round(guestBase * Math.min(0.30, dayDiff * 0.05));
+        }
+      }
+    }
+
+    var newDays = window.parseDaysLabel(durEl ? durEl.value : '');
+    var durDiff = newDays - baseDays;
+    var durAdjust = Math.round(durDiff * 0.20 * guestBase);
+
+    var estPrice = Math.max(0, Math.round(guestBase + dateSurcharge + durAdjust));
+    var diffPrice = Math.round(estPrice - oldPrice);
+    var fmtPrice = estPrice.toLocaleString('vi-VN') + 'đ';
+    var diffText = diffPrice > 0
+      ? ' (+' + diffPrice.toLocaleString('vi-VN') + 'đ)'
+      : (diffPrice < 0 ? ' (-' + Math.abs(diffPrice).toLocaleString('vi-VN') + 'đ)' : ' (Không đổi)');
+
+    out.innerHTML =
+      '<span>Tổng khách dự kiến: <strong>' + totalGuests + ' khách</strong> (Người lớn: ' + a + ', Trẻ nhỏ: ' + c + ', Em bé: ' + i + ')</span>' +
+      '<span id="livePricePreview_' + orderId + '">Giá dự kiến: <strong>' + fmtPrice + '</strong>' + diffText + '</span>';
+  };
+}
+if (typeof window.setDurationPreset !== 'function') {
+  window.setDurationPreset = function(orderId, val) {
+    var input = document.getElementById('durationInput_' + orderId);
+    if (!input) return;
+    input.value = val;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    if (typeof window.updateScheduleGuestSummary === 'function') {
+      window.updateScheduleGuestSummary(orderId);
+    }
+  };
+}
+
 </script>

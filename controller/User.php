@@ -3,8 +3,106 @@ require_once 'model/UserModel.php';
 require_once 'model/FavoriteModel.php';
 require_once 'model/WalletModel.php';
 require_once 'model/NotificationModel.php';
+require_once 'model/TourModel.php';
 
 class User {
+  private function extractDurationDays(?string $label): int {
+    $text = trim((string) $label);
+    if ($text !== '' && preg_match('/(\d+)\s*ngày/iu', $text, $m)) {
+      return max(1, (int) $m[1]);
+    }
+    if ($text !== '' && preg_match('/(\d+)/', $text, $m)) {
+      return max(1, (int) $m[1]);
+    }
+    return 1;
+  }
+
+  private function parseGuestsBreakdown(array $booking): array {
+    $totalGuests = max(1, (int) ($booking['guests'] ?? 1));
+    $adults = $totalGuests;
+    $children = 0;
+    $infants = 0;
+    $note = (string) ($booking['note'] ?? '');
+
+    if (preg_match('/Người lớn:\s*(\d+)/iu', $note, $mA)) {
+      $adults = max(1, (int) $mA[1]);
+    }
+    if (preg_match('/Trẻ em:\s*(\d+)/iu', $note, $mC)) {
+      $children = max(0, (int) $mC[1]);
+    }
+    if (preg_match('/Em bé:\s*(\d+)/iu', $note, $mI)) {
+      $infants = max(0, (int) $mI[1]);
+    }
+
+    if (!preg_match('/Người lớn:\s*(\d+)/iu', $note)) {
+      $adults = max(1, $totalGuests - $children - $infants);
+    }
+
+    return [
+      'adults'   => $adults,
+      'children' => $children,
+      'infants'  => $infants,
+      'guests'   => max(1, $adults + $children + $infants),
+    ];
+  }
+
+  private function computeCustomReschedule(
+    array $booking,
+    TourModel $tourModel,
+    string $newDateStr,
+    int $newAdults,
+    int $newChildren,
+    int $newInfants,
+    string $newDurationLabel
+  ): array {
+    $newAdults   = max(1, $newAdults);
+    $newChildren = max(0, $newChildren);
+    $newInfants  = max(0, $newInfants); // Em bé không tăng giá
+    $newGuests   = max(1, $newAdults + $newChildren + $newInfants);
+
+    $currentOrderPrice = (float) ($booking['total_price'] ?? 0);
+    $unitBase = (float) ($booking['tour_price'] ?? 0);
+    if ($unitBase <= 0) {
+      $unitBase = $currentOrderPrice / max(1, (int) ($booking['guests'] ?? 1));
+    }
+
+    $oldDateOnly = substr((string) ($booking['departure_date'] ?? ''), 0, 10);
+    $newDateOnly = substr($newDateStr, 0, 10);
+
+    // Giá cơ bản theo người lớn + trẻ nhỏ (em bé = 0đ)
+    $guestBasePrice = ($newAdults * $unitBase) + ($newChildren * ($unitBase * 0.7));
+
+    // 1. Dời ngày khởi hành về sau ngày cũ -> tăng giá; dời lên -> không tăng
+    $oldTs = strtotime($oldDateOnly);
+    $newTs = strtotime($newDateOnly);
+    $dayDelta = ($oldTs && $newTs) ? (int) round(($newTs - $oldTs) / 86400) : 0;
+    $dateSurcharge = ($dayDelta > 0)
+      ? round($guestBasePrice * min(0.30, $dayDelta * 0.05))
+      : 0.0;
+
+    // 2. Thời gian chuyến đi: ít ngày hơn -> giảm giá; nhiều ngày hơn -> tăng giá
+    $oldDurLabel = trim((string) (($booking['duration_label'] ?? '') ?: ($booking['tour_duration'] ?? '3 ngày 2 đêm')));
+    $baseDays = $this->extractDurationDays((string) ($booking['tour_duration'] ?? $oldDurLabel));
+    $newDays  = $this->extractDurationDays($newDurationLabel);
+    $durDiffFromTour = $newDays - $baseDays;
+    $durationAdjust = round($durDiffFromTour * 0.20 * $guestBasePrice);
+
+    $newPrice = max(0.0, round($guestBasePrice + $dateSurcharge + $durationAdjust, 0));
+    $diff     = round($newPrice - $currentOrderPrice, 0);
+
+    return [
+      'old_price'          => $currentOrderPrice,
+      'new_price'          => $newPrice,
+      'diff'               => $diff,
+      'adults'             => $newAdults,
+      'children'           => $newChildren,
+      'infants'            => $newInfants,
+      'guests'             => $newGuests,
+      'new_duration_label' => $newDurationLabel,
+      'note'               => "Người lớn: {$newAdults}, Trẻ em: {$newChildren}, Em bé: {$newInfants}",
+    ];
+  }
+
   public function index() {
     global $conn, $pdo;
 
@@ -31,8 +129,10 @@ class User {
     $favoriteModel = new FavoriteModel();
     $walletModel = new WalletModel();
     $notificationModel = new NotificationModel();
+    $tourModel = new TourModel();
     $successMsg = '';
     $errorMsg = '';
+    $reschedulePreview = null;
 
     $notificationModel->ensureDefaultNotifications($userId);
 
@@ -119,6 +219,250 @@ class User {
       if ($c instanceof mysqli || $c instanceof PDO) {
         $db = $c;
         break;
+      }
+    }
+
+    // 4a. Kiểm tra lịch còn chỗ & tính giá cũ / giá mới để khách xác nhận
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form_action'] ?? '') === 'preview_reschedule') {
+      $bookingId        = (int) ($_POST['booking_id'] ?? 0);
+      $newDate          = trim((string) ($_POST['new_departure_date'] ?? ''));
+      $newAdults        = max(1, (int) ($_POST['new_adults'] ?? $_POST['adults'] ?? 1));
+      $newChildren      = max(0, (int) ($_POST['new_children'] ?? $_POST['children'] ?? 0));
+      $newInfants       = max(0, (int) ($_POST['new_infants'] ?? $_POST['infants'] ?? 0));
+      $newDurationLabel = trim((string) ($_POST['new_duration_label'] ?? $_POST['duration_label'] ?? ''));
+
+      $targetBooking = null;
+      if ($db !== null && $bookingId > 0) {
+        if ($db instanceof mysqli) {
+          $st = $db->prepare("
+            SELECT b.*, t.title AS tour_title, t.price AS tour_price, t.duration AS tour_duration
+            FROM tour_bookings b
+            INNER JOIN tours t ON t.id = b.tour_id
+            WHERE b.id = ? AND b.user_id = ?
+            LIMIT 1
+          ");
+          if ($st) {
+            $st->bind_param("ii", $bookingId, $userId);
+            $st->execute();
+            $targetBooking = $st->get_result()->fetch_assoc() ?: null;
+            $st->close();
+          }
+        } elseif ($db instanceof PDO) {
+          $st = $db->prepare("
+            SELECT b.*, t.title AS tour_title, t.price AS tour_price, t.duration AS tour_duration
+            FROM tour_bookings b
+            INNER JOIN tours t ON t.id = b.tour_id
+            WHERE b.id = :bid AND b.user_id = :uid
+            LIMIT 1
+          ");
+          $st->execute([':bid' => $bookingId, ':uid' => $userId]);
+          $targetBooking = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        }
+      }
+
+      if (!$targetBooking) {
+        $errorMsg = 'Không tìm thấy đơn đặt tour cần đổi lịch.';
+      } elseif (($targetBooking['status'] ?? '') === 'cancelled') {
+        $errorMsg = 'Đơn đặt tour đã bị hủy, không thể đổi lịch khởi hành.';
+      } else {
+        if ($newDate === '') {
+          $newDate = substr((string) ($targetBooking['departure_date'] ?? date('Y-m-d')), 0, 10);
+        }
+        if ($newDurationLabel === '') {
+          $newDurationLabel = (string) (($targetBooking['duration_label'] ?? '') ?: ($targetBooking['tour_duration'] ?? '3 ngày 2 đêm'));
+        }
+
+        $tourId = (int) ($targetBooking['tour_id'] ?? 0);
+        $checkSlot = $tourModel->checkDateAvailability($tourId, $newDate);
+
+        if (empty($checkSlot['ok'])) {
+          $errorMsg = (string) ($checkSlot['message'] ?? 'Thông báo hết chỗ: Ngày này hiện không còn lịch.');
+        } else {
+          $calc = $this->computeCustomReschedule(
+            $targetBooking,
+            $tourModel,
+            (string) $checkSlot['date'],
+            $newAdults,
+            $newChildren,
+            $newInfants,
+            $newDurationLabel
+          );
+
+          $reschedulePreview = [
+            'booking_id'         => $bookingId,
+            'booking_code'       => (string) ($targetBooking['booking_code'] ?? ('#' . $bookingId)),
+            'tour_title'         => (string) ($targetBooking['tour_title'] ?? 'Tour du lịch'),
+            'old_date'           => (string) ($targetBooking['departure_date'] ?? ''),
+            'new_date'           => (string) $checkSlot['date'],
+            'adults'             => $calc['adults'],
+            'children'           => $calc['children'],
+            'infants'            => $calc['infants'],
+            'guests'             => $calc['guests'],
+            'duration_label'     => $newDurationLabel,
+            'new_duration_label' => $newDurationLabel,
+            'note'               => $calc['note'],
+            'old_price'          => $calc['old_price'],
+            'new_price'          => $calc['new_price'],
+            'diff'               => $calc['diff'],
+            'is_paid'            => (($targetBooking['status'] ?? '') === 'paid'),
+          ];
+        }
+      }
+    }
+
+    // 4b. Khách xác nhận đổi lịch -> xử lý chênh lệch giá, cập nhật đơn & gửi thông báo
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form_action'] ?? '') === 'confirm_reschedule') {
+      $bookingId        = (int) ($_POST['booking_id'] ?? 0);
+      $newDate          = trim((string) ($_POST['new_departure_date'] ?? ''));
+      $newAdults        = max(1, (int) ($_POST['new_adults'] ?? $_POST['adults'] ?? 1));
+      $newChildren      = max(0, (int) ($_POST['new_children'] ?? $_POST['children'] ?? 0));
+      $newInfants       = max(0, (int) ($_POST['new_infants'] ?? $_POST['infants'] ?? 0));
+      $newDurationLabel = trim((string) ($_POST['new_duration_label'] ?? $_POST['duration_label'] ?? ''));
+
+      $targetBooking = null;
+      if ($db !== null && $bookingId > 0) {
+        if ($db instanceof mysqli) {
+          $st = $db->prepare("
+            SELECT b.*, t.price AS tour_price, t.duration AS tour_duration
+            FROM tour_bookings b
+            LEFT JOIN tours t ON t.id = b.tour_id
+            WHERE b.id = ? AND b.user_id = ?
+            LIMIT 1
+          ");
+          if ($st) {
+            $st->bind_param("ii", $bookingId, $userId);
+            $st->execute();
+            $targetBooking = $st->get_result()->fetch_assoc() ?: null;
+            $st->close();
+          }
+        } elseif ($db instanceof PDO) {
+          $st = $db->prepare("
+            SELECT b.*, t.price AS tour_price, t.duration AS tour_duration
+            FROM tour_bookings b
+            LEFT JOIN tours t ON t.id = b.tour_id
+            WHERE b.id = :bid AND b.user_id = :uid
+            LIMIT 1
+          ");
+          $st->execute([':bid' => $bookingId, ':uid' => $userId]);
+          $targetBooking = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        }
+      }
+
+      if (!$targetBooking || ($targetBooking['status'] ?? '') === 'cancelled') {
+        $errorMsg = 'Không thể xác nhận đổi lịch cho đơn này.';
+      } else {
+        if ($newDate === '') {
+          $newDate = substr((string) ($targetBooking['departure_date'] ?? date('Y-m-d')), 0, 10);
+        }
+        if ($newDurationLabel === '') {
+          $newDurationLabel = (string) (($targetBooking['duration_label'] ?? '') ?: ($targetBooking['tour_duration'] ?? '3 ngày 2 đêm'));
+        }
+
+        $tourId    = (int) ($targetBooking['tour_id'] ?? 0);
+        $checkSlot = $tourModel->checkDateAvailability($tourId, $newDate);
+
+        if (empty($checkSlot['ok'])) {
+          $errorMsg = (string) ($checkSlot['message'] ?? 'Thông báo hết chỗ.');
+        } else {
+          $oldPrice = (float) ($targetBooking['total_price'] ?? 0);
+          $codeText = (string) ($targetBooking['booking_code'] ?? ('#' . $bookingId));
+          $isPaid   = (($targetBooking['status'] ?? '') === 'paid');
+
+          $calc = $this->computeCustomReschedule(
+            $targetBooking,
+            $tourModel,
+            (string) $checkSlot['date'],
+            $newAdults,
+            $newChildren,
+            $newInfants,
+            $newDurationLabel
+          );
+
+          $newPrice     = $calc['new_price'];
+          $diff         = $calc['diff'];
+          $finalGuests  = $calc['guests'];
+          $finalNote    = $calc['note'];
+          $walletOk     = true;
+
+          if ($diff > 0 && $isPaid) {
+            $payRes = $walletModel->payForBooking(
+              $userId,
+              (float) $diff,
+              "Thanh toán thêm đổi lịch đơn #{$codeText} sang ngày {$checkSlot['date']}"
+            );
+            if (empty($payRes['ok'])) {
+              $walletOk = false;
+              $errorMsg = (string) ($payRes['message'] ?? 'Số dư ví không đủ để thanh toán thêm phần chênh lệch giá.');
+            }
+          } elseif ($diff < 0 && $isPaid) {
+            $refundAmt = abs((float) $diff);
+            if (method_exists($walletModel, 'refundDifference')) {
+              $walletModel->refundDifference(
+                $userId,
+                $refundAmt,
+                "Hoàn tiền chênh lệch đổi lịch đơn #{$codeText} sang ngày {$checkSlot['date']}"
+              );
+            } else {
+              $walletModel->refundBooking(
+                $userId,
+                $refundAmt,
+                "Hoàn tiền chênh lệch đổi lịch đơn #{$codeText} sang ngày {$checkSlot['date']}"
+              );
+            }
+          }
+
+          if ($walletOk) {
+            $updated = false;
+            if ($db instanceof mysqli) {
+              $up = $db->prepare("
+                UPDATE tour_bookings
+                SET departure_date = ?, guests = ?, duration_label = ?, total_price = ?, note = ?
+                WHERE id = ? AND user_id = ?
+              ");
+              if ($up) {
+                $up->bind_param("sisdsii", $checkSlot['date'], $finalGuests, $newDurationLabel, $newPrice, $finalNote, $bookingId, $userId);
+                $updated = $up->execute();
+                $up->close();
+              }
+            } elseif ($db instanceof PDO) {
+              $up = $db->prepare("
+                UPDATE tour_bookings
+                SET departure_date = :d, guests = :g, duration_label = :dur, total_price = :p, note = :n
+                WHERE id = :bid AND user_id = :uid
+              ");
+              $updated = $up->execute([
+                ':d'   => $checkSlot['date'],
+                ':g'   => $finalGuests,
+                ':dur' => $newDurationLabel,
+                ':p'   => $newPrice,
+                ':n'   => $finalNote,
+                ':bid' => $bookingId,
+                ':uid' => $userId,
+              ]);
+            }
+
+            if ($updated) {
+              $msgDetail = "Đơn #{$codeText} đã cập nhật khởi hành {$checkSlot['date']}, {$finalGuests} khách, thời gian {$newDurationLabel} (Giá mới: " . number_format($newPrice, 0, ',', '.') . "đ).";
+              if ($diff > 0 && $isPaid) {
+                $msgDetail .= " Đã thanh toán thêm " . number_format($diff, 0, ',', '.') . "đ.";
+              } elseif ($diff < 0 && $isPaid) {
+                $msgDetail .= " Đã hoàn lại " . number_format(abs($diff), 0, ',', '.') . "đ vào ví.";
+              }
+
+              $successMsg = $msgDetail;
+              $notificationModel->addNotification(
+                $userId,
+                'booking',
+                "Đổi lịch khởi hành thành công (#{$codeText})",
+                $msgDetail,
+                'check',
+                'index.php?controller=User&action=index&tab=orders'
+              );
+            } else {
+              $errorMsg = 'Không thể cập nhật đơn đặt tour sau khi đổi lịch.';
+            }
+          }
+        }
       }
     }
 
@@ -240,5 +584,32 @@ class User {
     ];
 
     require_once 'view/home/user.php';
+  }
+
+  public function monthAvailability() {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $tourId = (int) ($_GET['tour_id'] ?? 0);
+    $year   = (int) ($_GET['year'] ?? date('Y'));
+    $month  = (int) ($_GET['month'] ?? date('m'));
+
+    if ($tourId <= 0) {
+      echo json_encode(['ok' => false, 'unavailable_dates' => []]);
+      return;
+    }
+
+    $tourModel = new TourModel();
+    $avail = $tourModel->getMonthAvailability($tourId, $year, $month);
+
+    echo json_encode([
+      'ok'                => true,
+      'tour_id'           => $tourId,
+      'year'              => $avail['year'],
+      'month'             => $avail['month'],
+      'days_in_month'     => $avail['days_in_month'],
+      'unavailable_count' => $avail['unavailable_count'],
+      'unavailable_days'  => $avail['unavailable_days'],
+      'unavailable_dates' => $avail['unavailable_dates'],
+    ]);
   }
 }
