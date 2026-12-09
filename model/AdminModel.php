@@ -61,6 +61,11 @@ class AdminModel {
     if (in_array('id', $cols, true)) {
       return 'id';
     }
+    foreach (['user_id', 'id_user', 'tour_id', 'review_id', 'booking_id', 'contact_id', 'notification_id'] as $candidate) {
+      if (in_array($candidate, $cols, true)) {
+        return $candidate;
+      }
+    }
     return $cols[0] ?? 'id';
   }
 
@@ -138,9 +143,6 @@ class AdminModel {
     }
   }
 
-  /**
-   * Lấy thống kê chuẩn xác theo thời gian thực trực tiếp từ DB
-   */
   public function getRealtimeStats(): array {
     $totalUsers    = $this->countRows('users');
     $totalTours    = $this->countRows('tours');
@@ -207,9 +209,6 @@ class AdminModel {
     ];
   }
 
-  /**
-   * Thống kê chi tiết cho 1 tuần ('7d'), 1 tháng ('30d'), 1 năm ('365d')
-   */
   public function getAnalyticsDashboard(string $period = '7d'): array {
     date_default_timezone_set('Asia/Ho_Chi_Minh');
 
@@ -405,21 +404,45 @@ class AdminModel {
       return [];
     }
     $cols = $this->getColumns($table);
+    $pkCol = $this->getPrimaryKeyColumn($table);
     $validSearchCols = array_values(array_intersect($searchCols, $cols));
 
     $where = '';
     $params = [];
-    if ($search !== '' && !empty($validSearchCols)) {
-      $likeParts = [];
-      foreach ($validSearchCols as $idx => $c) {
-        $key = ":s{$idx}";
-        $likeParts[] = "`{$c}` LIKE {$key}";
-        $params[$key] = '%' . $search . '%';
+    $searchTrim = trim($search);
+
+    if ($searchTrim !== '') {
+      $cleanId = trim(ltrim($searchTrim, '#'));
+      $exactId = null;
+      if (preg_match('/^id\s*:\s*(\d+)$/i', $cleanId, $m)) {
+        $exactId = (int) $m[1];
+      } elseif (ctype_digit($cleanId)) {
+        $exactId = (int) $cleanId;
       }
-      $where = ' WHERE (' . implode(' OR ', $likeParts) . ')';
+
+      $condParts = [];
+      if ($exactId !== null && in_array($pkCol, $cols, true)) {
+        $condParts[] = "`{$pkCol}` = :exact_id";
+        $params[':exact_id'] = $exactId;
+      }
+
+      if ($exactId === null || preg_match('/^id\s*:/i', $cleanId) === 0) {
+        foreach ($validSearchCols as $idx => $c) {
+          $key = ":s{$idx}";
+          $condParts[] = "`{$c}` LIKE {$key}";
+          $params[$key] = '%' . $searchTrim . '%';
+        }
+      }
+
+      if (!empty($condParts)) {
+        $where = ' WHERE (' . implode(' OR ', $condParts) . ')';
+      }
     }
 
-    $orderCol = explode(' ', trim($orderBy))[0] ?? 'id';
+    $orderCol = explode(' ', trim($orderBy))[0] ?? $pkCol;
+    if (!in_array($orderCol, $cols, true)) {
+      $orderCol = $pkCol;
+    }
     $orderDir = strtoupper(explode(' ', trim($orderBy))[1] ?? 'DESC');
     $orderDir = in_array($orderDir, ['ASC', 'DESC'], true) ? $orderDir : 'DESC';
     $orderSql = in_array($orderCol, $cols, true) ? " ORDER BY `{$orderCol}` {$orderDir}" : "";
@@ -437,10 +460,25 @@ class AdminModel {
           }
           return $rows;
         }
-        $stmt = $this->db->prepare($sql);
+
+        // Chuyển named params (:exact_id, :s0...) sang positional (?) cho mysqli
+        $bindVals = [];
+        $sqlPos = preg_replace_callback('/:[a-zA-Z0-9_]+/', static function ($m) use ($params, &$bindVals) {
+          $k = $m[0];
+          if (array_key_exists($k, $params)) {
+            $bindVals[] = $params[$k];
+            return '?';
+          }
+          return $k;
+        }, $sql);
+
+        $stmt = $this->db->prepare($sqlPos);
         if (!$stmt) return [];
-        $vals = array_values($params);
-        $stmt->bind_param(str_repeat('s', count($vals)), ...$vals);
+        $types = '';
+        foreach ($bindVals as $v) {
+          $types .= is_int($v) ? 'i' : 's';
+        }
+        $stmt->bind_param($types, ...$bindVals);
         $stmt->execute();
         $res = $stmt->get_result();
         $rows = [];
@@ -660,9 +698,6 @@ class AdminModel {
     return false;
   }
 
-  /**
-   * Hoàn tiền đúng số tiền đã thanh toán vào ví người dùng khi Admin hủy đơn.
-   */
   public function refundCancelledBooking(int $bookingId, string $newStatus): array {
     $newSt = strtolower(trim($newStatus));
     if (!in_array($newSt, ['cancelled', 'canceled', 'refunded'], true)) {

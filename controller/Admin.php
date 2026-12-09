@@ -1,6 +1,9 @@
 <?php
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../model/AdminModel.php';
+if (is_file(__DIR__ . '/../model/ContactModel.php')) {
+  require_once __DIR__ . '/../model/ContactModel.php';
+}
 
 class Admin {
   private function ensureSession(): void {
@@ -19,7 +22,6 @@ class Admin {
     if (!empty($user['is_admin']) || !empty($_SESSION['is_admin'])) {
       return true;
     }
-    // Tạm cho phép truy cập nếu hệ thống chưa cấu hình cột role: đổi thành false nếu muốn khóa chặt
     return true;
   }
 
@@ -38,6 +40,43 @@ class Admin {
     }
     echo '<script>window.location.replace(' . json_encode($url) . ');</script>';
     exit;
+  }
+
+  private function filterRowsByIdOrKeyword(array $rows, string $search, array $textFields): array {
+    $kw = trim($search);
+    if ($kw === '' || empty($rows)) {
+      return $rows;
+    }
+
+    $cleanId = ltrim($kw, '#');
+    if (preg_match('/^id\s*:\s*(\d+)$/i', $cleanId, $matches)) {
+      $exactId = (int) $matches[1];
+      return array_values(array_filter(
+        $rows,
+        static fn($row): bool => (int) ($row['id'] ?? 0) === $exactId
+      ));
+    }
+
+    $isNumeric = ctype_digit($cleanId);
+    $exactNumericId = $isNumeric ? (int) $cleanId : 0;
+    $kwLower = mb_strtolower($kw, 'UTF-8');
+
+    return array_values(array_filter(
+      $rows,
+      static function ($row) use ($isNumeric, $exactNumericId, $cleanId, $kwLower, $textFields): bool {
+        $rowId = (int) ($row['id'] ?? 0);
+        if ($isNumeric && ($rowId === $exactNumericId || strpos((string) $rowId, $cleanId) !== false)) {
+          return true;
+        }
+        foreach ($textFields as $field) {
+          $val = mb_strtolower((string) ($row[$field] ?? ''), 'UTF-8');
+          if ($val !== '' && mb_strpos($val, $kwLower) !== false) {
+            return true;
+          }
+        }
+        return false;
+      }
+    ));
   }
 
   public function statsJson(): void {
@@ -65,10 +104,17 @@ class Admin {
     }
 
     $model = new AdminModel();
-    $allowedTabs = ['overview', 'tours', 'users', 'reviews', 'bookings', 'notifications'];
+    $contactModel = class_exists('ContactModel') ? new ContactModel() : null;
+
+    $allowedTabs = ['overview', 'tours', 'users', 'reviews', 'bookings', 'notifications', 'contact'];
     $activeTab = trim((string) ($_GET['tab'] ?? 'overview'));
     if (!in_array($activeTab, $allowedTabs, true)) {
       $activeTab = 'overview';
+    }
+
+    $contactStatusFilter = trim((string) ($_GET['contact_status'] ?? 'all'));
+    if (!in_array($contactStatusFilter, ['all', 'new', 'read', 'replied'], true)) {
+      $contactStatusFilter = 'all';
     }
 
     $search = trim((string) ($_GET['q'] ?? ''));
@@ -163,7 +209,6 @@ class Admin {
       }
 
       // --- 4. BOOKINGS STATUS & DELETE ---
-      // --- 4. BOOKINGS STATUS & DELETE ---
       if ($crudAction === 'update_booking_status') {
         $id = (int) ($_POST['id'] ?? 0);
         $status = trim((string) ($_POST['status'] ?? 'paid'));
@@ -207,15 +252,80 @@ class Admin {
         $this->redirectWithMsg('bookings', '', $errText !== '' ? $errText : 'Không thể xóa đơn đặt tour.');
       }
 
+      // --- 6. CONTACT MANAGE ---
+      if ($crudAction === 'update_contact') {
+        $id = (int) ($_POST['id'] ?? $_POST['contact_id'] ?? 0);
+        $status = trim((string) ($_POST['status'] ?? 'read'));
+        if (!in_array($status, ['new', 'read', 'replied'], true)) {
+          $status = 'read';
+        }
+        $reply = trim((string) ($_POST['admin_reply'] ?? ''));
+
+        $ok = false;
+        if ($contactModel && method_exists($contactModel, 'updateContactStatus')) {
+          $ok = $contactModel->updateContactStatus($id, $status, $reply !== '' ? $reply : null);
+        } else {
+          $ok = $model->updateRow('contacts', $id, [
+            'status'      => $status,
+            'admin_reply' => $reply !== '' ? $reply : null,
+          ]);
+        }
+
+        $this->redirectWithMsg('contact', $ok ? 'Đã cập nhật liên hệ.' : '', $ok ? '' : 'Không thể cập nhật liên hệ.');
+      }
+
+      if ($crudAction === 'delete_contact') {
+        $id = (int) ($_POST['id'] ?? $_POST['contact_id'] ?? 0);
+        $ok = $model->deleteRow('contacts', $id);
+        $this->redirectWithMsg('contact', $ok ? 'Đã xóa liên hệ.' : '', $ok ? '' : 'Không thể xóa liên hệ.');
+      }
+
       $this->redirectWithMsg($targetTab);
     }
 
     $stats = $model->getRealtimeStats();
-    $tours = $model->getAllRows('tours', $search, ['title', 'destination', 'departure_location'], 'id DESC', 100);
-    $users = $model->getAllRows('users', $search, ['fullname', 'name', 'email', 'phone'], 'id DESC', 150);
-    $reviews = $model->getAllRows('reviews', $search, ['author_name', 'tour_name', 'comment'], 'id DESC', 150);
-    $bookings = $model->getAllRows('tour_bookings', $search, ['booking_code', 'destination_label', 'status'], 'id DESC', 150);
-    $notifications = $model->getAllRows('user_notifications', $search, ['title', 'message', 'category'], 'id DESC', 100);
+    $tours = $this->filterRowsByIdOrKeyword(
+      $model->getAllRows('tours', $search, ['title', 'destination', 'departure_location'], 'id DESC', 100),
+      $search,
+      ['title', 'destination', 'departure_location']
+    );
+    $users = $this->filterRowsByIdOrKeyword(
+      $model->getAllRows('users', $search, ['fullname', 'name', 'email', 'phone'], 'id DESC', 150),
+      $search,
+      ['fullname', 'name', 'email', 'phone']
+    );
+    $reviews = $this->filterRowsByIdOrKeyword(
+      $model->getAllRows('reviews', $search, ['author_name', 'tour_name', 'comment'], 'id DESC', 150),
+      $search,
+      ['author_name', 'tour_name', 'comment']
+    );
+    $bookings = $this->filterRowsByIdOrKeyword(
+      $model->getAllRows('tour_bookings', $search, ['booking_code', 'destination_label', 'status'], 'id DESC', 150),
+      $search,
+      ['booking_code', 'destination_label', 'status']
+    );
+    $notifications = $this->filterRowsByIdOrKeyword(
+      $model->getAllRows('user_notifications', $search, ['title', 'message', 'category'], 'id DESC', 100),
+      $search,
+      ['title', 'message', 'category']
+    );
+
+    $contacts = [];
+    $contactCounts = ['all' => 0, 'new' => 0, 'read' => 0, 'replied' => 0];
+    if ($contactModel && method_exists($contactModel, 'getAllContactsForAdmin')) {
+      $contacts = $contactModel->getAllContactsForAdmin($contactStatusFilter);
+      if (method_exists($contactModel, 'getContactCounts')) {
+        $contactCounts = $contactModel->getContactCounts();
+      }
+    } else {
+      $contacts = $model->getAllRows('contacts', $search, ['fullname', 'email', 'subject', 'message'], 'id DESC', 150);
+    }
+
+    $contacts = $this->filterRowsByIdOrKeyword(
+      $contacts,
+      $search,
+      ['fullname', 'email', 'subject', 'message', 'account_fullname']
+    );
 
     $activePeriod = trim((string) ($_GET['period'] ?? '7d'));
     if (!in_array($activePeriod, ['7d', '30d', '365d'], true)) {

@@ -25,8 +25,7 @@
         <h3>Hỗ trợ khách hàng</h3>
         <ul>
           <li><a href="index.php?controller=Contact&action=index">Liên hệ</a></li>
-          <li><a href="index.php?controller=Faq&action=index">FAQs</a></li>
-          <li><a href="index.php?controller=Policy&action=privacy">Chính sách bảo mật</a></li>
+          <li><a href="index.php?controller=Policy&action=index">Chính sách bảo mật</a></li>
         </ul>
       </div>
 
@@ -74,9 +73,8 @@
         © <?= date('Y') ?> DREAMTRIP. All rights reserved.
       </div>
       <div class="footer-legal">
-        <a href="index.php?controller=Policy&action=privacy">Chính sách bảo mật</a>
+        <a href="index.php?controller=Policy&action=index">Chính sách bảo mật</a>
         <span>|</span>
-        <a href="index.php?controller=Policy&action=terms">Điều khoản sử dụng</a>
       </div>
     </div>
   </div>

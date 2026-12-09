@@ -17,6 +17,9 @@ switch ($activeTab) {
   case 'notifications':
     require __DIR__ . '/home/notifications.php';
     break;
+  case 'contact':
+    require __DIR__ . '/home/contact.php';
+    break;
   case 'overview':
   default:
     require __DIR__ . '/home/index.php';

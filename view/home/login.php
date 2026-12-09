@@ -4,7 +4,7 @@
     <h2>Đăng Nhập</h2>
     <form action="index.php?controller=Auth&action=handleLogin" method="POST">
         <div class="form-group">
-            <label>Tên đăng nhập: (Số điện thoại hoặc Email)</label>
+            <label>Tên đăng nhập</label>
             <input class="form-user" type="text" name="username" placeholder="Nhập tên đăng nhập" required>
         </div>
 

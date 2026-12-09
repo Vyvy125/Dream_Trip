@@ -31,8 +31,6 @@ $faqs = [
 ];
 ?>
 
-<link rel="stylesheet" href="public/css/contact-index.css">
-
 <!-- 1. BANNER LIÊN HỆ -->
 <section
   class="contact-hero"
@@ -132,7 +130,7 @@ $faqs = [
         <?php elseif (!empty($errorMsg)): ?>
           <div class="contact-alert contact-alert--error">
             <i class="fa-solid fa-circle-exclamation"></i>
-            <span><?= htmlspecialchars($errorMsg) ?></span>
+            <span><?= htmlspecialchars($errorMsg, ENT_QUOTES, 'UTF-8') ?></span>
           </div>
         <?php endif; ?>
 
@@ -147,7 +145,7 @@ $faqs = [
                 type="text"
                 id="fullname"
                 name="fullname"
-                value="<?= htmlspecialchars($formData['fullname'] ?? '') ?>"
+                value="<?= htmlspecialchars((string) ($formData['fullname'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                 placeholder="Họ và tên *"
                 required
               >
@@ -162,7 +160,7 @@ $faqs = [
                 type="email"
                 id="email"
                 name="email"
-                value="<?= htmlspecialchars($formData['email'] ?? '') ?>"
+                value="<?= htmlspecialchars((string) ($formData['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                 placeholder="Email của bạn *"
                 required
               >
@@ -183,11 +181,11 @@ $faqs = [
                   'Hỗ trợ thanh toán / hủy tour' => 'Hỗ trợ thanh toán / hủy tour',
                   'Góp ý dịch vụ' => 'Góp ý dịch vụ',
                 ];
-                $curSub = $formData['subject'] ?? '';
+                $curSub = (string) ($formData['subject'] ?? '');
               ?>
               <?php foreach ($subjects as $label => $val): ?>
-                <option value="<?= htmlspecialchars($val) ?>" <?= $curSub === $val ? 'selected' : '' ?>>
-                  <?= htmlspecialchars($label) ?>
+                <option value="<?= htmlspecialchars($val, ENT_QUOTES, 'UTF-8') ?>" <?= $curSub === $val ? 'selected' : '' ?>>
+                  <?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?>
                 </option>
               <?php endforeach; ?>
             </select>
@@ -204,7 +202,7 @@ $faqs = [
               rows="4"
               placeholder="Nhập nội dung tại đây..."
               required
-            ><?= htmlspecialchars($formData['message'] ?? '') ?></textarea>
+            ><?= htmlspecialchars((string) ($formData['message'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
           </div>
 
           <div class="contact-msg-form__submit-wrap">
@@ -277,39 +275,5 @@ $faqs = [
         </div>
       </div>
     </div>
-
-    <!-- 4. CÂU HỎI THƯỜNG GẶP -->
-    <section class="contact-box contact-faq-box">
-      <div class="contact-faq-box__head">
-        <h2 class="contact-box__heading">
-          <i class="fa-solid fa-circle-question"></i>
-          <span>Câu hỏi thường gặp</span>
-        </h2>
-        <a href="index.php?controller=Contact&action=moreQ" class="contact-faq-box__more">
-          <span>Xem thêm</span>
-          <i class="fa-solid fa-arrow-right"></i>
-        </a>
-      </div>
-
-      <div class="contact-faq-list">
-        <?php foreach ($faqs as $idx => $faq): ?>
-          <div class="contact-faq-item">
-            <button
-              type="button"
-              class="contact-faq-item__btn"
-              aria-expanded="false"
-              id="faqBtn<?= $idx ?>"
-            >
-              <span><?= htmlspecialchars($faq['q']) ?></span>
-              <i class="fa-solid fa-chevron-down"></i>
-            </button>
-            <div class="contact-faq-item__panel">
-              <p><?= htmlspecialchars($faq['a']) ?></p>
-            </div>
-          </div>
-        <?php endforeach; ?>
-      </div>
-    </section>
-
   </div>
 </div>

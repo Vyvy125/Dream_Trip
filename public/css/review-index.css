@@ -769,3 +769,47 @@
   cursor: default;
   opacity: 0.92;
 }
+
+.rv-post-card__footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rv-not-helpful-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background-color: #f8fafc;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.rv-not-helpful-btn:hover {
+  border-color: #fca5a5;
+  background-color: #fef2f2;
+  color: #dc2626;
+}
+
+.rv-not-helpful-btn.is-not-helpful,
+.rv-not-helpful-btn.is-active {
+  border-color: #dc2626;
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.rv-not-helpful-btn.is-not-helpful .rv-not-helpful-count,
+.rv-not-helpful-btn.is-active .rv-not-helpful-count {
+  color: #ffffff;
+}
+
+.rv-not-helpful-count {
+  font-weight: 700;
+}

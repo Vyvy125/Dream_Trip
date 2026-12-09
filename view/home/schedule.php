@@ -472,7 +472,6 @@ $curBudget      = $_GET['price'] ?? 'all';
           <div class="quick-filter__types">
             <?php
               $types = [
-                ['key' => 'domestic', 'label' => 'Trong nước',     'img' => 'public/images/tours/halong.jpg'],
                 ['key' => 'family',   'label' => 'Tour gia đình',  'img' => 'public/images/tours/phuquoc.jpg'],
                 ['key' => 'resort',   'label' => 'Tour nghỉ dưỡng','img' => 'public/images/tours/nhatrang.jpg'],
               ];

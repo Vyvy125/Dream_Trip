@@ -1,6 +1,15 @@
-<link rel="stylesheet" href="public/css/reviews-index.css">
-
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+  @session_start();
+}
+
+$curUserSession = is_array($_SESSION['user'] ?? null) ? $_SESSION['user'] : [];
+$curUid         = (int) ($curUserSession['id'] ?? $_SESSION['user_id'] ?? 0);
+$curEmail       = strtolower(trim((string) ($curUserSession['email'] ?? $_SESSION['email'] ?? '')));
+$curUserKey     = $curUid > 0
+  ? 'uid_' . $curUid
+  : ($curEmail !== '' ? 'email_' . md5($curEmail) : 'guest');
+
 $stats        = $stats ?? ['total' => 0, 'avg' => 0.0, 'breakdown' => []];
 $reviews      = $reviews ?? [];
 $topTours     = $topTours ?? [];
@@ -62,7 +71,7 @@ $buildUrl = static function (array $overrides = []) use ($curCategory, $starFilt
 };
 ?>
 
-<div class="rv-page">
+<div class="rv-page" data-current-user-key="<?= htmlspecialchars($curUserKey, ENT_QUOTES, 'UTF-8') ?>">
   <!-- HERO SỬ DỤNG LẠI SLIDE TRANG CHỦ -->
   <section
     class="rv-hero"
@@ -274,6 +283,17 @@ $buildUrl = static function (array $overrides = []) use ($curCategory, $starFilt
                     <span>Hữu ích</span>
                     <span class="rv-helpful-count">(<span class="js-helpful-num"><?= (int) ($rv['helpful_count'] ?? 0) ?></span>)</span>
                   </button>
+
+                  <button
+                    type="button"
+                    class="rv-not-helpful-btn"
+                    data-not-helpful-review-id="<?= $rvId ?>"
+                    data-user-key="<?= htmlspecialchars($curUserKey, ENT_QUOTES, 'UTF-8') ?>"
+                    aria-pressed="false"
+                  >
+                    <i class="fa-solid fa-thumbs-down"></i>
+                    <span>Không hữu ích</span>
+                  </button>
                 </div>
               </div>
             </article>
@@ -431,5 +451,78 @@ $buildUrl = static function (array $overrides = []) use ($curCategory, $starFilt
     </div>
   </div>
 </div>
+
+<script>
+(() => {
+  const PREFIX = 'dreamtrip_not_helpful_only_v1:';
+
+  function getUserSet(userKey) {
+    const key = PREFIX + (userKey || 'guest');
+    try {
+      const raw = window.localStorage.getItem(key);
+      const arr = raw ? JSON.parse(raw) : [];
+      return {
+        key,
+        ids: new Set(Array.isArray(arr) ? arr.map(String) : []),
+      };
+    } catch (_) {
+      return { key, ids: new Set() };
+    }
+  }
+
+  function saveUserSet(key, idSet) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(Array.from(idSet)));
+    } catch (_) {}
+  }
+
+  function syncBtn(btn) {
+    const rvId = String(btn.dataset.notHelpfulReviewId || '').trim();
+    const pageEl = btn.closest('.rv-page');
+    const userKey = String(btn.dataset.userKey || pageEl?.dataset.currentUserKey || 'guest').trim();
+    if (!rvId) return;
+
+    const { ids } = getUserSet(userKey);
+    const active = ids.has(rvId);
+
+    btn.classList.toggle('is-not-helpful', active);
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+
+  function initAll() {
+    document.querySelectorAll('.rv-not-helpful-btn').forEach(syncBtn);
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.rv-not-helpful-btn');
+    if (!btn) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const rvId = String(btn.dataset.notHelpfulReviewId || '').trim();
+    const pageEl = btn.closest('.rv-page');
+    const userKey = String(btn.dataset.userKey || pageEl?.dataset.currentUserKey || 'guest').trim();
+    if (!rvId) return;
+
+    const { key, ids } = getUserSet(userKey);
+    if (ids.has(rvId)) {
+      ids.delete(rvId);
+    } else {
+      ids.add(rvId);
+    }
+
+    saveUserSet(key, ids);
+    syncBtn(btn);
+  }, true);
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAll);
+  } else {
+    initAll();
+  }
+})();
+</script>
 
 <script src="public/js/handleReviewPage.js"></script>

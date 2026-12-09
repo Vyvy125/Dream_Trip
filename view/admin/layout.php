@@ -39,6 +39,10 @@
         <span class="adm-badge"><?= (int) ($stats['total_bookings'] ?? 0) ?></span>
       </a>
 
+      <a href="index.php?controller=Admin&action=index&tab=contact" class="adm-nav-link <?= $activeTab === 'contact' ? 'is-active' : '' ?>">
+        <span><i class="fa-solid fa-envelope"></i> Liên hệ</span>
+      </a>
+
       <a href="index.php?controller=Admin&action=index&tab=notifications" class="adm-nav-link <?= $activeTab === 'notifications' ? 'is-active' : '' ?>">
         <span><i class="fa-solid fa-bell"></i> Thông báo</span>
       </a>
@@ -62,7 +66,12 @@
           <input type="hidden" name="controller" value="Admin">
           <input type="hidden" name="action" value="index">
           <input type="hidden" name="tab" value="<?= htmlspecialchars($activeTab) ?>">
-          <input type="text" name="q" value="<?= htmlspecialchars($search ?? '') ?>" placeholder="Tìm kiếm nhanh...">
+          <input
+            type="text"
+            name="q"
+            value="<?= htmlspecialchars($search ?? '') ?>"
+            placeholder="Tìm ID (vd: 1 hoặc #1), tên, email..."
+          >
           <button type="submit" class="adm-btn adm-btn--primary">
             <i class="fa-solid fa-search"></i>
             <span>Lọc</span>
