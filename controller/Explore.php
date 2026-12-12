@@ -114,14 +114,21 @@ class Explore {
         }
 
         // Tham số lọc GET
-        $qKeyword  = trim((string) ($_GET['q'] ?? $_GET['keyword'] ?? ''));
-        $qRegion   = trim((string) ($_GET['region'] ?? 'all'));
-        $qDest     = trim((string) ($_GET['destination'] ?? ''));
-        $qPrice    = trim((string) ($_GET['price'] ?? 'all'));
-        $qDuration = trim((string) ($_GET['duration'] ?? 'all'));
-        $qSort     = trim((string) ($_GET['sort'] ?? 'popular'));
-        $perPage   = 8;
-        $curPage   = max(1, (int) ($_GET['page'] ?? 1));
+        $qKeyword       = trim((string) ($_GET['q'] ?? $_GET['keyword'] ?? ''));
+        $qRegion        = trim((string) ($_GET['region'] ?? 'all'));
+        $qDest          = trim((string) ($_GET['destination'] ?? ''));
+        $qDepartureDate = trim((string) (
+        $_GET['depart_date']
+            ?? $_GET['departure_date']
+            ?? $_GET['date']
+            ?? $_GET['start_date']
+            ?? ''
+        ));
+        $qPrice         = trim((string) ($_GET['price'] ?? 'all'));
+        $qDuration      = trim((string) ($_GET['duration'] ?? 'all'));
+        $qSort          = trim((string) ($_GET['sort'] ?? 'popular'));
+        $perPage        = 8;
+        $curPage        = max(1, (int) ($_GET['page'] ?? 1));
 
         $regionAliasMap = [
             'all'        => 'all',
@@ -138,7 +145,7 @@ class Explore {
         $activeRegion = $regionAliasMap[mb_strtolower($qRegion, 'UTF-8')] ?? 'all';
         $currentDestinations = $destinationsByRegion[$activeRegion] ?? $destinationsByRegion['all'];
 
-        $filteredTours = array_values(array_filter($uniqueTours, function (array $tour) use ($qKeyword, $activeRegion, $qDest, $qPrice, $qDuration): bool {
+        $filteredTours = array_values(array_filter($uniqueTours, function (array $tour) use ($qKeyword, $activeRegion, $qDest, $qDepartureDate, $qPrice, $qDuration): bool {
             if ($activeRegion !== 'all' && ($tour['_region_key'] ?? '') !== $activeRegion) {
                 return false;
             }
@@ -166,6 +173,14 @@ class Explore {
                     'UTF-8'
                 );
                 if (mb_strpos($tDestLower, $destLower, 0, 'UTF-8') === false) {
+                    return false;
+                }
+            }
+
+            // Lọc theo ngày khởi hành: chỉ giữ tour có lịch khởi hành vào ngày đã chọn
+            if ($qDepartureDate !== '') {
+                $tourId = (int) ($tour['id'] ?? $tour['tour_id'] ?? 0);
+                if ($tourId <= 0 || !$this->tourHasDepartureOnDate($tourId, $qDepartureDate)) {
                     return false;
                 }
             }
@@ -242,6 +257,64 @@ class Explore {
         $this->index();
     }
 
+    private function getMonthAvailability(int $tourId, int $year, int $month): array {
+        $tourId = max(1, $tourId);
+        $year   = max(2020, min(2100, $year));
+        $month  = max(1, min(12, $month));
+
+        $daysInMonth = (int) cal_days_in_month(CAL_GREGORIAN, $month, $year);
+
+        $seed = crc32("dreamtrip_tour_{$tourId}_{$year}_{$month}");
+        mt_srand($seed);
+
+        $maxBlocked = max(2, (int) floor($daysInMonth * 0.45));
+        $minBlocked = min(1, $maxBlocked);
+        $unavailableCount = mt_rand($minBlocked, $maxBlocked);
+
+        $allDays = range(1, $daysInMonth);
+        shuffle($allDays);
+        $unavailableDays = array_slice($allDays, 0, $unavailableCount);
+        sort($unavailableDays, SORT_NUMERIC);
+
+        $unavailableSet = array_flip($unavailableDays);
+        $availableDays = [];
+        $unavailableDates = [];
+
+        foreach ($unavailableDays as $d) {
+            $unavailableDates[] = sprintf('%04d-%02d-%02d', $year, $month, $d);
+        }
+        for ($d = 1; $d <= $daysInMonth; $d++) {
+            if (!isset($unavailableSet[$d])) {
+                $availableDays[] = $d;
+            }
+        }
+
+        mt_srand();
+
+        return [
+            'year'              => $year,
+            'month'             => $month,
+            'days_in_month'     => $daysInMonth,
+            'unavailable_count' => $unavailableCount,
+            'unavailable_days'  => $unavailableDays,
+            'available_days'    => $availableDays,
+            'unavailable_dates' => $unavailableDates,
+        ];
+    }
+
+    private function tourHasDepartureOnDate(int $tourId, string $dateStr): bool {
+        $ts = strtotime(trim($dateStr));
+        if ($ts === false) {
+            return false;
+        }
+        $normDate = date('Y-m-d', $ts);
+        $year  = (int) date('Y', $ts);
+        $month = (int) date('m', $ts);
+
+        $avail = $this->getMonthAvailability($tourId, $year, $month);
+        return !in_array($normDate, $avail['unavailable_dates'] ?? [], true);
+    }
+
     private function detectRegionKey(array $tour): string {
         $rawRegion = mb_strtolower(trim((string) ($tour['region'] ?? $tour['area'] ?? '')), 'UTF-8');
         if (in_array($rawRegion, ['north', 'mien-bac', 'mien_bac', 'bac', 'miền bắc'], true)) {
@@ -289,7 +362,6 @@ class Explore {
             $title = trim((string) ($tour['title'] ?? $tour['name'] ?? $tour['tour_name'] ?? ''));
             $rawImg = trim((string) ($tour['image'] ?? $tour['thumbnail'] ?? $tour['img'] ?? ''));
 
-            // Key chống trùng nhưng vẫn giữ toàn bộ tour hợp lệ
             if ($id > 0) {
                 $key = 'id_' . $id;
             } elseif ($title !== '') {

@@ -257,4 +257,23 @@ class TourModel extends MasterModel {
 
     return round($unitBasePrice * $guests * $multiplier, 0);
   }
+
+  public function tourHasDepartureOnDate(int $tourId, string $dateStr): bool {
+  $trimDate = trim($dateStr);
+  if ($trimDate === '') {
+    return true; // Không chọn ngày thì không lọc theo ngày
+  }
+
+  $ts = strtotime($trimDate);
+  if ($ts === false) {
+    return false;
+  }
+
+  $normDate = date('Y-m-d', $ts);
+  $year  = (int) date('Y', $ts);
+  $month = (int) date('m', $ts);
+
+  $avail = $this->getMonthAvailability($tourId, $year, $month);
+  return !in_array($normDate, $avail['unavailable_dates'] ?? [], true);
+}
 }
